@@ -28,6 +28,7 @@
       this.state = "TITLE"; // TITLE, PLAYING, PAUSED, LEVEL_CLEAR, GAME_OVER, VICTORY
       this.levelIndex = 0;
       this.time = 0;
+      this.lastDt = 1 / 60;
       this.levelTime = 0;
       this.totalTime = 0;
       this.restarts = 0;
@@ -332,6 +333,7 @@
 
     update(dt) {
       this.time += dt;
+      this.lastDt = dt;
       if (this.state !== "PLAYING") return;
 
       this.levelTime += dt;
@@ -644,7 +646,7 @@
       // Draw grid tiles
       for (let gy = 0; gy < ROWS; gy++) {
         for (let gx = 0; gx < COLS; gx++) {
-          art.drawTile(ctx, this.grid[gy][gx], gx, gy, this.time, this.crackedTimers);
+          art.drawTile(ctx, this.grid[gy][gx], gx, gy, this.time, this.crackedTimers, this.grid);
         }
       }
 
@@ -668,6 +670,7 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      art.drawAtmosphere(ctx, this.canvas.width, this.canvas.height, this.lastDt, this.stormActive);
     }
   }
 
