@@ -43,6 +43,7 @@
       <div class="hud-right">
         <div id="objectivePill" class="objective-pill">Plates: 0/2</div>
         <div id="stormPill" class="storm-pill hidden">STORM ACTIVE</div>
+        <button id="tutorialToggleBtn" class="icon-btn" title="Toggle Tutorial Tips (H)" aria-label="Toggle Tutorial">📖</button>
         <button id="muteBtn" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
         <button id="restartBtn" class="icon-btn" title="Restart Sector (R)" aria-label="Restart Sector">↻</button>
         <button id="pauseBtn" class="icon-btn" title="Pause (P)" aria-label="Pause">⏸</button>
@@ -51,6 +52,16 @@
 
     <main class="stage-wrapper">
       <canvas id="gameCanvas" width="960" height="576"></canvas>
+
+      <!-- Non-intrusive Contextual Tutorial Banner (docked in top horizon) -->
+      <aside id="tutorialBanner" class="tutorial-banner hidden" aria-live="polite">
+        <span class="tutorial-badge">TUTORIAL</span>
+        <div class="tutorial-copy">
+          <strong id="tutorialTitle">Walk &amp; Explore</strong>
+          <span id="tutorialText">Use W A S D or Arrow Keys to walk.</span>
+        </div>
+        <button id="dismissTutorialBtn" class="tutorial-dismiss" title="Dismiss (X)">Got it ✕</button>
+      </aside>
 
       <!-- Title / Briefing Overlay -->
       <section id="titleOverlay" class="overlay">
@@ -153,6 +164,7 @@
   <script src="src/audio.js"></script>
   <script src="src/assets.js"></script>
   <script src="src/levels.js"></script>
+  <script src="src/tutorial.js"></script>
   <script src="src/engine.js"></script>
   <script src="src/main.js"></script>
 </body>

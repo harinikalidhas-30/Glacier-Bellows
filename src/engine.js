@@ -127,6 +127,13 @@
 
       if (startPlaying) {
         this.state = "PLAYING";
+        if (global.GlacierTutorial) {
+          if (index === 0) {
+            global.GlacierTutorial.trigger("move", 8);
+          } else if (index === 1) {
+            global.GlacierTutorial.trigger("crevasse", 9);
+          }
+        }
       }
       this.emitHud();
     }
@@ -237,6 +244,9 @@
       if (assembly.pressure >= 100) {
         assembly.activated = true;
         assembly.airflowTimer = 2.6;
+        if (global.GlacierTutorial) {
+          global.GlacierTutorial.trigger("airflow", 9);
+        }
         this.spawnParticles(ax + assembly.dir.x * 20, ay + assembly.dir.y * 20, dirAngle, 0.35, 260, 18, "#5cf2a7", 0.48);
 
         if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
@@ -693,6 +703,34 @@
         }
       }
 
+      // Contextual tutorial triggers
+      if (global.GlacierTutorial) {
+        global.GlacierTutorial.update(dt);
+        if (this.levelTime > 2.2 && spd > 30) {
+          global.GlacierTutorial.trigger("jump", 8);
+        }
+        if (this.findNearestBellows(76)) {
+          global.GlacierTutorial.trigger("bellows", 9);
+        }
+        const pgx = Math.floor(this.player.x / global.TILE_SIZE);
+        const pgy = Math.floor(this.player.y / global.TILE_SIZE);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const gx = pgx + dx;
+            const gy = pgy + dy;
+            if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
+              const t = this.grid[gy][gx];
+              if (t === "CREVASSE" || t === "CRACKED") {
+                global.GlacierTutorial.trigger("crevasse", 9);
+              }
+            }
+          }
+        }
+        if (this.player.x > 420 && this.plates.some((p) => !p.active)) {
+          global.GlacierTutorial.trigger("blocks", 9);
+        }
+      }
+
       // Update Particles
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
@@ -782,7 +820,8 @@
           platesActive: activeCount,
           platesTotal: this.plates.length,
           exitUnlocked: this.exitUnlocked,
-          stormActive: this.stormActive
+          stormActive: this.stormActive,
+          tutorial: global.GlacierTutorial ? global.GlacierTutorial.activeStep : null
         });
       }
     }

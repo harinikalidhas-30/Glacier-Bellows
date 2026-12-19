@@ -10,6 +10,10 @@
   const objectivePill = document.getElementById("objectivePill");
   const stormPill = document.getElementById("stormPill");
   const hintText = document.getElementById("hintText");
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialTitle = document.getElementById("tutorialTitle");
+  const tutorialText = document.getElementById("tutorialText");
+  const tutorialToggleBtn = document.getElementById("tutorialToggleBtn");
 
   const titleOverlay = document.getElementById("titleOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -41,8 +45,18 @@
         ? "Pod Unlocked!"
         : `Plates: ${hud.platesActive}/${hud.platesTotal}`;
       stormPill.classList.toggle("hidden", !hud.stormActive);
+      if (hud.tutorial && engine.state === "PLAYING") {
+        tutorialTitle.textContent = hud.tutorial.title;
+        tutorialText.textContent = hud.tutorial.text;
+        tutorialBanner.classList.remove("hidden");
+      } else {
+        tutorialBanner.classList.add("hidden");
+      }
     },
     onStateChange(state, info) {
+      if (state !== "PLAYING") {
+        tutorialBanner.classList.add("hidden");
+      }
       if (state === "TITLE") {
         showOnlyOverlay(titleOverlay);
       } else if (state === "PLAYING") {
@@ -108,6 +122,15 @@
   });
 
   const muteBtn = document.getElementById("muteBtn");
+  document.getElementById("dismissTutorialBtn").addEventListener("click", () => {
+    global.GlacierTutorial.dismissCurrent();
+    tutorialBanner.classList.add("hidden");
+  });
+  tutorialToggleBtn.addEventListener("click", () => {
+    const enabled = global.GlacierTutorial.toggleEnabled();
+    tutorialToggleBtn.style.opacity = enabled ? "1" : "0.45";
+    if (!enabled) tutorialBanner.classList.add("hidden");
+  });
   muteBtn.addEventListener("click", () => {
     const muted = global.GlacierAudio.toggleMute();
     muteBtn.textContent = muted ? "🔇" : "🔊";
@@ -138,6 +161,13 @@
     } else if (e.code === "KeyM") {
       const muted = global.GlacierAudio.toggleMute();
       muteBtn.textContent = muted ? "🔇" : "🔊";
+    } else if (e.code === "KeyX") {
+      global.GlacierTutorial.dismissCurrent();
+      tutorialBanner.classList.add("hidden");
+    } else if (e.code === "KeyH") {
+      const enabled = global.GlacierTutorial.toggleEnabled();
+      tutorialToggleBtn.style.opacity = enabled ? "1" : "0.45";
+      if (!enabled) tutorialBanner.classList.add("hidden");
     }
   });
 

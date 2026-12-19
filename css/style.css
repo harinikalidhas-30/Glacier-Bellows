@@ -330,6 +330,72 @@ body {
   text-align: center;
 }
 
+.tutorial-banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(680px, 92%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: rgba(8, 19, 38, 0.9);
+  border: 1px solid rgba(92, 225, 230, 0.5);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  z-index: 6;
+}
+
+.tutorial-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(92, 225, 230, 0.2);
+  color: var(--cyan);
+  border: 1px solid rgba(92, 225, 230, 0.45);
+  flex-shrink: 0;
+}
+
+.tutorial-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-main);
+}
+
+.tutorial-copy strong {
+  color: #9ef7ff;
+}
+
+.tutorial-copy span {
+  color: var(--text-muted);
+}
+
+.tutorial-dismiss {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tutorial-dismiss:hover {
+  background: rgba(92, 225, 230, 0.22);
+  border-color: var(--cyan);
+}
+
 @media (max-width: 720px) {
   .hud-bar {
     flex-wrap: wrap;
