@@ -49,6 +49,10 @@
         { gx: 6, gy: 4, meltRadius: 155, stoked: false },
         { gx: 13, gy: 6, meltRadius: 140, stoked: false }
       ],
+      bellowsAssemblies: [
+        { gx: 5, gy: 4, dir: { x: 1, y: 0 }, linkedBrazier: 0 },
+        { gx: 12, gy: 6, dir: { x: 1, y: 0 }, linkedBrazier: 1 }
+      ],
       blocks: [
         { gx: 3, gy: 8 },
         { gx: 11, gy: 4 }
@@ -91,6 +95,10 @@
       braziers: [
         { gx: 3, gy: 5, meltRadius: 135, stoked: false },
         { gx: 14, gy: 6, meltRadius: 165, stoked: false }
+      ],
+      bellowsAssemblies: [
+        { gx: 2, gy: 5, dir: { x: 1, y: 0 }, linkedBrazier: 0 },
+        { gx: 13, gy: 6, dir: { x: 1, y: 0 }, linkedBrazier: 1 }
       ],
       blocks: [
         { gx: 10, gy: 3 },

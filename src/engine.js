@@ -87,6 +87,16 @@
         meltRadius: b.meltRadius,
         stoked: Boolean(b.stoked)
       }));
+      this.bellowsAssemblies = (def.bellowsAssemblies || []).map((a) => ({
+        gx: a.gx,
+        gy: a.gy,
+        dir: a.dir || { x: 1, y: 0 },
+        linkedBrazier: a.linkedBrazier,
+        pressure: 0,
+        compressAnim: 0,
+        airflowTimer: 0,
+        activated: false
+      }));
       this.blocks = def.blocks.map((b) => ({
         x: b.gx * ts + ts / 2,
         y: b.gy * ts + ts / 2,
@@ -191,6 +201,57 @@
           size: 2 + Math.random() * 2.5
         });
       }
+    }
+
+    findNearestBellows(maxDist = 68) {
+      let best = null;
+      let bestDist = maxDist;
+      for (const a of this.bellowsAssemblies) {
+        const ax = a.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const ay = a.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const d = dist(this.player.x, this.player.y, ax, ay);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = a;
+        }
+      }
+      return best;
+    }
+
+    triggerBellowsInteract() {
+      if (this.state !== "PLAYING" || this.player.falling) return false;
+      const assembly = this.findNearestBellows(68);
+      if (!assembly) return false;
+
+      // Compress the air bladder and build air pressure
+      assembly.compressAnim = 1.0;
+      assembly.pressure = Math.min(100, assembly.pressure + 36);
+      global.GlacierAudio.exhale(assembly.pressure >= 100);
+
+      const ax = assembly.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+      const ay = assembly.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+      const dirAngle = Math.atan2(assembly.dir.y, assembly.dir.x);
+      this.spawnParticles(ax + assembly.dir.x * 16, ay + assembly.dir.y * 16, dirAngle, 0.5, 190, 10, "#8cf0ff", 0.35);
+
+      // Full compression generates sustained airflow and activates connected mechanisms
+      if (assembly.pressure >= 100) {
+        assembly.activated = true;
+        assembly.airflowTimer = 2.6;
+        this.spawnParticles(ax + assembly.dir.x * 20, ay + assembly.dir.y * 20, dirAngle, 0.35, 260, 18, "#5cf2a7", 0.48);
+
+        if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
+          const br = this.braziers[assembly.linkedBrazier];
+          if (!br.stoked) {
+            br.stoked = true;
+            global.GlacierAudio.brazier();
+            const bx = br.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+            const by = br.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+            this.meltNearbyBarriers(bx, by, br.meltRadius);
+            this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 85, 16, "#ffbe55", 0.55);
+          }
+        }
+      }
+      return true;
     }
 
     triggerJump() {
@@ -609,6 +670,29 @@
         return;
       }
 
+      // Update Bellows Assemblies (bladder recovery, pressure & airflow)
+      for (const a of this.bellowsAssemblies) {
+        a.compressAnim = Math.max(0, a.compressAnim - dt * 4.5);
+        a.airflowTimer = Math.max(0, a.airflowTimer - dt);
+        if (!a.activated) {
+          a.pressure = Math.max(0, a.pressure - 6 * dt);
+        }
+        if (a.airflowTimer > 0) {
+          const ax = a.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+          const ay = a.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+          for (const b of this.blocks) {
+            const dx = b.x - ax;
+            const dy = b.y - ay;
+            const proj = dx * a.dir.x + dy * a.dir.y;
+            const perp = Math.abs(dx * -a.dir.y + dy * a.dir.x);
+            if (proj > 0 && proj < 150 && perp < 32) {
+              b.vx += a.dir.x * 240 * dt;
+              b.vy += a.dir.y * 240 * dt;
+            }
+          }
+        }
+      }
+
       // Update Particles
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
@@ -729,9 +813,13 @@
         }
       }
 
-      // Draw plates, braziers, exit
+      // Draw plates, braziers, bellows assemblies, exit
       for (const p of this.plates) art.drawPlate(ctx, p, this.time);
       for (const br of this.braziers) art.drawBrazier(ctx, br, this.time);
+      const nearestBellows = this.findNearestBellows(68);
+      for (const a of this.bellowsAssemblies) {
+        art.drawBellowsAssembly(ctx, a, a === nearestBellows, this.time);
+      }
       art.drawExitPod(ctx, this.exit, this.exitUnlocked, this.time);
 
       // Draw shards, blocks, wisps, player

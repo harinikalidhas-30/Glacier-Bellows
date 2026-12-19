@@ -430,6 +430,114 @@
       ctx.restore();
     }
 
+    drawBellowsAssembly(ctx, assembly, isNear, time) {
+      const cx = assembly.gx * TILE_SIZE + TILE_SIZE / 2;
+      const cy = assembly.gy * TILE_SIZE + TILE_SIZE / 2;
+      const dx = assembly.dir.x;
+      const dy = assembly.dir.y;
+
+      ctx.save();
+
+      // Activation / proximity halo
+      if (assembly.activated) {
+        const pulse = 20 + Math.sin(time * 6) * 2.5;
+        ctx.strokeStyle = "rgba(92, 242, 167, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isNear) {
+        ctx.strokeStyle = "rgba(92, 225, 230, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Conduit pipe connecting to forge/mechanism
+      ctx.strokeStyle = assembly.airflowTimer > 0 ? "#7ce8ff" : "#517096";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 4);
+      ctx.lineTo(cx + dx * 28, cy + 4 + dy * 28);
+      ctx.stroke();
+
+      // Active airflow stream lines
+      if (assembly.airflowTimer > 0) {
+        ctx.strokeStyle = "#a8f5ff";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const offset = ((time * 90 + i * 14) % 38);
+          const ox = cx + dx * (8 + offset);
+          const oy = cy + (i - 1) * 5 + dy * (8 + offset);
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(ox + dx * 9, oy + dy * 9);
+          ctx.stroke();
+        }
+      }
+
+      // Mounting frame
+      ctx.fillStyle = "#1b2d47";
+      ctx.fillRect(cx - 14, cy - 6, 28, 18);
+      ctx.strokeStyle = "#8ab9e0";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - 14, cy - 6, 28, 18);
+
+      // Expanding & compressing Air Bladder
+      const idleBreath = 1 + Math.sin(time * 3) * 0.06;
+      const squash = 1 - assembly.compressAnim * 0.48;
+      const bladderW = 11 * (1 + assembly.compressAnim * 0.16);
+      const bladderH = 10 * idleBreath * squash;
+
+      const bladderGrad = ctx.createRadialGradient(cx, cy - 2, 2, cx, cy - 2, 13);
+      bladderGrad.addColorStop(0, assembly.activated ? "#9effd8" : "#9ceeff");
+      bladderGrad.addColorStop(1, assembly.activated ? "#2ec486" : "#3a89b8");
+      ctx.fillStyle = bladderGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 1, bladderW, Math.max(4, bladderH), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#dff7ff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Bladder compression ribs
+      ctx.strokeStyle = "rgba(15, 38, 66, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - bladderW * 0.45, cy - bladderH * 0.6);
+      ctx.lineTo(cx - bladderW * 0.45, cy + bladderH * 0.7);
+      ctx.moveTo(cx + bladderW * 0.45, cy - bladderH * 0.6);
+      ctx.lineTo(cx + bladderW * 0.45, cy + bladderH * 0.7);
+      ctx.stroke();
+
+      // Air-Pressure Indicator Bar above assembly
+      const barW = 28;
+      const barH = 5;
+      const bx = cx - barW / 2;
+      const by = cy - 18;
+      ctx.fillStyle = "rgba(6, 14, 28, 0.85)";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      const ratio = Math.max(0, Math.min(1, assembly.pressure / 100));
+      ctx.fillStyle = assembly.activated ? "#5cf2a7" : ratio > 0.65 ? "#5ce1e6" : "#38bdf8";
+      ctx.fillRect(bx, by, barW * ratio, barH);
+      ctx.strokeStyle = "rgba(190, 238, 255, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+      // Interactive prompt when player is nearby
+      if (isNear) {
+        ctx.font = "bold 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = assembly.activated ? "#9effd8" : "#eaf6ff";
+        ctx.fillText(assembly.activated ? "[E] Pump Airflow" : "[E] Pump Bellows", cx, cy - 24);
+      }
+
+      ctx.restore();
+    }
+
     drawExitPod(ctx, exit, unlocked, time) {
       const cx = exit.gx * TILE_SIZE + TILE_SIZE / 2;
       const cy = exit.gy * TILE_SIZE + TILE_SIZE / 2;
