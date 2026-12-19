@@ -57,6 +57,7 @@
 
       this.stormTimer = 0;
       this.stormActive = false;
+      this.gustWarning = false;
 
       const ts = global.TILE_SIZE;
       this.player = {
@@ -440,10 +441,15 @@
         return;
       }
 
-      // Storm cycle (Level 2)
+      // Periodic wind gusts with 2s visual warning (gradually harder in Level 2)
       if (this.levelDef.hasStorm) {
-        this.stormTimer = (this.stormTimer + dt) % 12;
-        this.stormActive = this.stormTimer >= 8;
+        const cycle = this.levelDef.gustCycle || 12;
+        const duration = this.levelDef.gustDuration || 4;
+        const gustStart = cycle - duration;
+        this.stormTimer = (this.stormTimer + dt) % cycle;
+        this.stormActive = this.stormTimer >= gustStart;
+        this.gustWarning = !this.stormActive && this.stormTimer >= gustStart - 2.0;
+
         if (this.stormActive && Math.random() < 0.7) {
           this.particles.push({
             x: 960,
@@ -458,6 +464,7 @@
         }
       } else {
         this.stormActive = false;
+        this.gustWarning = false;
       }
 
       // Movement input
@@ -485,7 +492,7 @@
       this.player.vx += mx * accel * dt;
       this.player.vy += my * accel * dt;
       if (this.stormActive) {
-        this.player.vx -= 140 * dt;
+        this.player.vx += (this.levelDef.gustForce || -135) * dt;
       }
       this.player.vx *= Math.pow(damping, dt);
       this.player.vy *= Math.pow(damping, dt);
@@ -561,15 +568,16 @@
         this.player.onGround = true;
       }
 
-      // Cracked ice timer (only when standing on it)
-      if (this.player.onGround && landedTile === "CRACKED") {
+      // Cracked ice & breaking snow cornice timers (only when standing on them)
+      if (this.player.onGround && (landedTile === "CRACKED" || landedTile === "CORNICE")) {
         const gx = Math.floor(this.player.x / global.TILE_SIZE);
         const gy = Math.floor(this.player.y / global.TILE_SIZE);
         const key = `${gx},${gy}`;
         const prev = this.crackedTimers.get(key) || 0;
         const next = prev + dt;
         this.crackedTimers.set(key, next);
-        if (next >= 0.72) {
+        const collapseTime = landedTile === "CORNICE" ? 0.55 : 0.72;
+        if (next >= collapseTime) {
           this.grid[gy][gx] = "CREVASSE";
           global.GlacierAudio.crack();
           this.spawnParticles(
@@ -577,10 +585,10 @@
             gy * global.TILE_SIZE + 24,
             0,
             Math.PI * 2,
-            90,
-            14,
-            "#8cd9ff",
-            0.45
+            95,
+            16,
+            landedTile === "CORNICE" ? "#eaf6ff" : "#8cd9ff",
+            0.48
           );
         }
       }
@@ -590,7 +598,7 @@
         const bTile = this.tileAtPixel(b.x, b.y);
         const bOnIce = bTile === "ICE";
         if (this.stormActive && bOnIce) {
-          b.vx -= 45 * dt;
+          b.vx += (this.levelDef.gustForce || -120) * 0.35 * dt;
         }
         b.vx *= Math.pow(bOnIce ? 0.32 : 0.002, dt);
         b.vy *= Math.pow(bOnIce ? 0.32 : 0.002, dt);
@@ -624,9 +632,16 @@
       }
       this.exitUnlocked = activePlates === this.plates.length;
 
-      // Collect Ember Shards
+      // Collect Ember Shards (lightweight tokens affected by wind gusts)
       for (const s of this.shards) {
         if (s.collected) continue;
+        if (this.stormActive) {
+          const nextSx = s.x + (this.levelDef.gustForce || -100) * 0.25 * dt;
+          const nextTile = this.tileAtPixel(nextSx, s.y);
+          if (!this.isSolidTile(nextTile) && nextTile !== "CREVASSE") {
+            s.x = nextSx;
+          }
+        }
         if (dist(this.player.x, this.player.y, s.x, s.y) < this.player.radius + 12) {
           s.collected = true;
           this.player.warmth = Math.min(100, this.player.warmth + 24);
@@ -720,7 +735,7 @@
             const gy = pgy + dy;
             if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
               const t = this.grid[gy][gx];
-              if (t === "CREVASSE" || t === "CRACKED") {
+              if (t === "CREVASSE" || t === "CRACKED" || t === "CORNICE") {
                 global.GlacierTutorial.trigger("crevasse", 9);
               }
             }
@@ -821,6 +836,7 @@
           platesTotal: this.plates.length,
           exitUnlocked: this.exitUnlocked,
           stormActive: this.stormActive,
+          gustWarning: this.gustWarning,
           tutorial: global.GlacierTutorial ? global.GlacierTutorial.activeStep : null
         });
       }
@@ -876,6 +892,7 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      art.drawWindWarning(ctx, this.canvas.width, this.canvas.height, this.time, this.gustWarning, this.stormActive);
       art.drawAtmosphere(ctx, this.canvas.width, this.canvas.height, this.lastDt, this.stormActive);
     }
   }

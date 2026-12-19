@@ -44,7 +44,12 @@
       objectivePill.textContent = hud.exitUnlocked
         ? "Pod Unlocked!"
         : `Plates: ${hud.platesActive}/${hud.platesTotal}`;
-      stormPill.classList.toggle("hidden", !hud.stormActive);
+      stormPill.classList.toggle("hidden", !hud.stormActive && !hud.gustWarning);
+      if (hud.stormActive) {
+        stormPill.textContent = "GUST ACTIVE";
+      } else if (hud.gustWarning) {
+        stormPill.textContent = "WIND INCOMING";
+      }
       if (hud.tutorial && engine.state === "PLAYING") {
         tutorialTitle.textContent = hud.tutorial.title;
         tutorialText.textContent = hud.tutorial.text;

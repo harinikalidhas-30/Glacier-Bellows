@@ -264,7 +264,7 @@
         ctx.fillRect(x + 2 + shake, y + 2 + shake, s - 4, s - 4);
 
         // Deep branching cracks
-        ctx.strokeStyle = "#0f243d";
+        ctx.strokeStyle = timer > 0 ? "#ff5c7c" : "#0f243d";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x + 6 + shake, y + 8 + shake);
@@ -275,6 +275,53 @@
         ctx.moveTo(x + 24 + shake, y + 24 + shake);
         ctx.lineTo(x + 34 + shake, y + 41 + shake);
         ctx.stroke();
+
+        // Subtle unstable platform warning rim
+        ctx.strokeStyle = timer > 0 ? "rgba(255, 92, 124, 0.85)" : "rgba(255, 190, 85, 0.4)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 2 + shake, y + 2 + shake, s - 4, s - 4);
+        return;
+      }
+
+      if (tile === "CORNICE") {
+        const key = `${gx},${gy}`;
+        const timer = crackedTimers.get(key) || 0;
+        const shake = timer > 0 ? Math.sin(time * 48) * 2 : 0;
+
+        // Abyssal chasm underneath
+        ctx.fillStyle = "#040914";
+        ctx.fillRect(x, y, s, s);
+
+        // Overhanging snow cornice shelf
+        ctx.fillStyle = timer > 0 ? "#ffd9df" : "#e3f6ff";
+        ctx.beginPath();
+        ctx.moveTo(x + 2 + shake, y + 4 + shake);
+        ctx.lineTo(x + s - 2 + shake, y + 4 + shake);
+        ctx.lineTo(x + s - 4 + shake, y + s - 10 + shake);
+        ctx.lineTo(x + s * 0.65 + shake, y + s - 4 + shake);
+        ctx.lineTo(x + s * 0.32 + shake, y + s - 9 + shake);
+        ctx.lineTo(x + 4 + shake, y + s - 5 + shake);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cornice warning fracture line
+        ctx.strokeStyle = timer > 0 ? "#ff5c7c" : "#ff9f43";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x + 8 + shake, y + 14 + shake);
+        ctx.lineTo(x + 24 + shake, y + 20 + shake);
+        ctx.lineTo(x + 38 + shake, y + 13 + shake);
+        ctx.stroke();
+
+        // Small warning triangle indicator
+        const pulse = 0.55 + 0.45 * Math.sin(time * 6);
+        ctx.fillStyle = `rgba(255, 159, 67, ${pulse.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(x + s / 2 + shake, y + 22 + shake);
+        ctx.lineTo(x + s / 2 + 6 + shake, y + 32 + shake);
+        ctx.lineTo(x + s / 2 - 6 + shake, y + 32 + shake);
+        ctx.closePath();
+        ctx.fill();
         return;
       }
 
@@ -724,6 +771,24 @@
       ctx.arc(vx + 1.5, vy - 1.5, 2.2, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.restore();
+    }
+
+    drawWindWarning(ctx, width, height, time, gustWarning, stormActive) {
+      if (!gustWarning && !stormActive) return;
+      ctx.save();
+      if (gustWarning && !stormActive) {
+        const pulse = 0.35 + 0.45 * Math.sin(time * 10);
+        ctx.strokeStyle = `rgba(255, 190, 85, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        for (let y = 120; y <= height - 100; y += 95) {
+          ctx.beginPath();
+          ctx.moveTo(width - 18, y - 10);
+          ctx.lineTo(width - 30, y);
+          ctx.lineTo(width - 18, y + 10);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
 
