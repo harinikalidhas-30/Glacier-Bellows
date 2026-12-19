@@ -1,0 +1,67 @@
+# Glacier Bellows — Phase 1 Core Concept & Design Document
+
+## 1. High-Level Overview
+**Glacier Bellows** is a 2D space-themed puzzle and survival game set across high-altitude alpine icefields on a cryogenic exoplanet. Beneath a cosmic starfield and shifting aurora borealis, a stranded astro-mountaineer must survive lethal sub-zero winds and navigate treacherous glacial ridges using a pressurized **Cryo-Thermal Bellows**.
+
+---
+
+## 2. Main Gameplay Objective
+Survive the freezing alpine vacuum and guide the explorer from the drop zone to the **Orbital Extraction Pod** across two escalating sectors. To escape, the player must manipulate the environment with directional wind gusts—sliding glacier blocks onto ancient rune switches, stoking thermal braziers to melt ice barriers, and repelling cryogenic hazards—before their suit's **Thermal Core (Warmth)** drops to zero or they fall into an abyssal crevasse.
+
+---
+
+## 3. Two-Level Structure
+
+### Level 1: Frostbite Ridge (Puzzle & Bellows Mastery)
+- **Theme**: Quiet, crystalline high-altitude ridge under a violet-teal aurora.
+- **Focus**: Learning and mastering the core bellows mechanics in a structured spatial puzzle.
+- **Key Elements**:
+  - Movable **Glacier Blocks** on slick ice lanes.
+  - **Rune Pressure Plates** that unlock the Ridge Relay Gate when weighed down by Glacier Blocks.
+  - **Thermal Braziers** that recharge Suit Warmth and—when stoked by a bellows gust—melt adjacent **Frozen Barriers**.
+  - **Ember Shards** that restore warmth and pressure on pickup.
+- **Completion**: Unlock the Relay Gate and step onto the beacon pad.
+
+### Level 2: Starfall Crevasse (Survival & Storm Gauntlet)
+- **Theme**: Exposed glacial chasm swept by periodic cosmic blizzards and falling star-ice.
+- **Focus**: Combining bellows puzzle-solving with active survival under environmental pressure.
+- **Key Elements**:
+  - **Periodic Cryo-Storm Gusts** that drain warmth faster and push unsecured objects across ice.
+  - **Cracked Ice Bridges** that fracture shortly after being stepped on, turning into lethal crevasses.
+  - **Cryo-Wisps (Void Shards)** that patrol near thermal vents and drain Suit Warmth on contact—unless blasted back with the bellows.
+  - **Multi-Lock Extraction Sequence**: Activate both Rune Pressure Plates and stoke the central Thermal Brazier to power up the **Orbital Extraction Pod**.
+- **Completion**: Reach the powered Orbital Extraction Pod with Suit Warmth > 0%.
+
+---
+
+## 4. Player Objectives
+1. **Preserve Suit Warmth (0–100%)**: Warmth passively decays in the alpine cold (faster during Level 2 Cryo-Storms). Stand near lit Thermal Braziers or collect Ember Shards to recover warmth.
+2. **Manage Bellows Pressure (0–100%)**: Every exhale consumes pressure; pressure regenerates slowly over time or rapidly when using **Inhale**.
+3. **Solve Spatial Puzzles**: Align Glacier Blocks with Rune Pressure Plates and stoke Thermal Braziers to melt Frozen Barriers blocking the path.
+4. **Navigate Ice Physics & Hazards**: Control momentum on low-friction ice tiles, avoid Abyssal Crevasses and Cracked Ice collapses, and repel Cryo-Wisps.
+
+---
+
+## 5. Core Bellows Mechanics
+The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-solving, and defense:
+
+| Mechanic | Input | Behavior |
+| :--- | :--- | :--- |
+| **360° Aim** | Mouse Cursor (or Arrow Keys) | Aims the bellows nozzle in any direction around the explorer. |
+| **Exhale (Gust Blast)** | `Left Click` or `Space` | Fires a directional cone of pressurized air. Pushes Glacier Blocks across ice, knocks back Cryo-Wisps, stokes Thermal Braziers (expanding heat & melting nearby Frozen Barriers), and applies slight **Recoil** to propel the explorer on ice. |
+| **Inhale (Vacuum Pull)** | `Right Click` or `E` / `Shift` | Draws surrounding air inward to rapidly refill Bellows Pressure, pulls nearby Ember Shards and Glacier Blocks toward the player, and stabilizes position on slick ice. |
+| **Overcharge Pulse** | Exhale at ≥80% Pressure | Releases a high-impulse **Gale Pulse** with wider cone, stronger block push, and longer knockback against Cryo-Wisps. |
+
+---
+
+## 6. Win & Lose Conditions
+
+### Win Conditions
+- **Level Clear**: Unlock the sector gate/pod and enter it with Suit Warmth > 0%.
+- **Campaign Victory**: Complete both **Level 1: Frostbite Ridge** and **Level 2: Starfall Crevasse**.
+
+### Lose Conditions
+- **Hypothermia**: Suit Warmth reaches `0%`.
+- **Abyssal Fall**: Stepping into an open Crevasse or remaining on Cracked Ice after it shatters.
+- **Cryo-Wisp Drain**: Repeated contact with Cryo-Wisps depleting Suit Warmth to `0%`.
+- *Recovery*: On any lose condition, the player can immediately restart the current level (`R` or click **Retry Sector**).

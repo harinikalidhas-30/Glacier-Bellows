@@ -1,0 +1,113 @@
+(function (global) {
+  "use strict";
+
+  const CHAR_TO_TILE = {
+    "#": "WALL",
+    ".": "FLOOR",
+    "~": "ICE",
+    "X": "CREVASSE",
+    "=": "CRACKED",
+    "B": "FROZEN_BARRIER"
+  };
+
+  function parseGrid(rows) {
+    return rows.map((row) =>
+      row.split("").map((ch) => CHAR_TO_TILE[ch] || "FLOOR")
+    );
+  }
+
+  const LEVELS = [
+    {
+      id: 1,
+      name: "Sector 1: Frostbite Ridge",
+      subtitle: "Puzzle & Bellows Mastery",
+      hint: "Exhale (Left Click / Space) pushes Glacier Blocks onto Rune Plates and stokes Braziers to melt Frozen Barriers.",
+      hasStorm: false,
+      warmthDecay: 1.6,
+      playerStart: { gx: 2, gy: 6 },
+      exit: { gx: 17, gy: 6 },
+      requireAllBraziersStoked: false,
+      grid: parseGrid([
+        "####################",
+        "#......#...........#",
+        "#.~~~~.#.~~~~~~~~..#",
+        "#......#...........#",
+        "#......#..~~~~~~~..#",
+        "#......B...........#",
+        "#......B...........#",
+        "#......#...........#",
+        "#.~~~~.#.~~~~~~~...#",
+        "#......#...XX......#",
+        "#..................#",
+        "####################"
+      ]),
+      plates: [
+        { gx: 5, gy: 8 },
+        { gx: 15, gy: 4 }
+      ],
+      braziers: [
+        { gx: 6, gy: 4, meltRadius: 155, stoked: false },
+        { gx: 13, gy: 6, meltRadius: 140, stoked: false }
+      ],
+      blocks: [
+        { gx: 3, gy: 8 },
+        { gx: 11, gy: 4 }
+      ],
+      shards: [
+        { gx: 2, gy: 2 },
+        { gx: 10, gy: 8 },
+        { gx: 16, gy: 2 }
+      ],
+      wisps: []
+    },
+    {
+      id: 2,
+      name: "Sector 2: Starfall Crevasse",
+      subtitle: "Survival & Storm Gauntlet",
+      hint: "Cross Cracked Ice quickly! Blast Cryo-Wisps away with Exhale, activate both Plates, and stoke the central Brazier.",
+      hasStorm: true,
+      warmthDecay: 2.3,
+      playerStart: { gx: 2, gy: 6 },
+      exit: { gx: 18, gy: 6 },
+      requireAllBraziersStoked: false,
+      grid: parseGrid([
+        "####################",
+        "#....X.............#",
+        "#....X...~~~~~~~~..#",
+        "#....X...~~~~~~~~..#",
+        "#....=.............#",
+        "#....X..........B..#",
+        "#....X..........B..#",
+        "#....X..........#..#",
+        "#....=.............#",
+        "#....X...~~~~~~~~..#",
+        "#....X.............#",
+        "####################"
+      ]),
+      plates: [
+        { gx: 15, gy: 3 },
+        { gx: 15, gy: 9 }
+      ],
+      braziers: [
+        { gx: 3, gy: 5, meltRadius: 135, stoked: false },
+        { gx: 14, gy: 6, meltRadius: 165, stoked: false }
+      ],
+      blocks: [
+        { gx: 10, gy: 3 },
+        { gx: 10, gy: 9 }
+      ],
+      shards: [
+        { gx: 2, gy: 2 },
+        { gx: 8, gy: 6 },
+        { gx: 12, gy: 5 },
+        { gx: 16, gy: 2 }
+      ],
+      wisps: [
+        { gx: 8, gy: 3, vx: 0, vy: 62, minX: 7, maxX: 11, minY: 2, maxY: 9 },
+        { gx: 13, gy: 6, vx: 68, vy: 0, minX: 11, maxX: 15, minY: 4, maxY: 8 }
+      ]
+    }
+  ];
+
+  global.GlacierLevels = LEVELS;
+})(window);

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glacier Bellows — Space-Alpine Puzzle &amp; Survival</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="brand-badge">PHASE 1</span>
+        <div>
+          <h1 class="brand-title">GLACIER BELLOWS</h1>
+          <p id="sectorLabel" class="sector-label">Sector 1: Frostbite Ridge</p>
+        </div>
+      </div>
+
+      <div class="hud-meters">
+        <div class="meter-group">
+          <div class="meter-header">
+            <span>Suit Warmth</span>
+            <span id="warmthValue">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="warmthBar" class="meter-fill warmth-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="meter-group">
+          <div class="meter-header">
+            <span>Bellows Pressure</span>
+            <span id="pressureValue">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="pressureBar" class="meter-fill pressure-fill" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="objectivePill" class="objective-pill">Plates: 0/2</div>
+        <div id="stormPill" class="storm-pill hidden">STORM ACTIVE</div>
+        <button id="muteBtn" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+        <button id="restartBtn" class="icon-btn" title="Restart Sector (R)" aria-label="Restart Sector">↻</button>
+        <button id="pauseBtn" class="icon-btn" title="Pause (P)" aria-label="Pause">⏸</button>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <canvas id="gameCanvas" width="960" height="576"></canvas>
+
+      <!-- Title / Briefing Overlay -->
+      <section id="titleOverlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">COSMIC ALPINE SURVIVAL &amp; PUZZLE</p>
+          <h2>GLACIER BELLOWS</h2>
+          <p class="lead">
+            Stranded on a frozen exoplanet ridge, wield your pressurized <strong>Cryo-Thermal Bellows</strong>
+            to slide glacier blocks, stoke thermal braziers, repel cryo-wisps, and reach the Orbital Extraction Pod
+            before hypothermia sets in.
+          </p>
+
+          <div class="briefing-grid">
+            <div class="briefing-box">
+              <h3>Controls</h3>
+              <ul>
+                <li><strong>Move:</strong> W A S D / Arrows</li>
+                <li><strong>Aim:</strong> Mouse Cursor</li>
+                <li><strong>Exhale (Push / Stoke):</strong> Left Click / Space</li>
+                <li><strong>Inhale (Pull / Refill):</strong> Right Click / E / Shift</li>
+                <li><strong>Restart / Pause:</strong> R / P</li>
+              </ul>
+            </div>
+            <div class="briefing-box">
+              <h3>Two-Level Campaign</h3>
+              <ul>
+                <li><strong>Level 1 — Frostbite Ridge:</strong> Master bellows gusts, rune plates &amp; ice-barrier melting.</li>
+                <li><strong>Level 2 — Starfall Crevasse:</strong> Survive cosmic storms, cracked ice &amp; patrolling cryo-wisps.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="cta-row">
+            <button id="startCampaignBtn" class="btn primary">Launch Sector 1</button>
+            <button id="startLevel2Btn" class="btn secondary">Jump to Sector 2</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pauseOverlay" class="overlay hidden">
+        <div class="overlay-card compact">
+          <p class="eyebrow">SIMULATION PAUSED</p>
+          <h2>Cryo-Stasis Active</h2>
+          <div class="cta-row">
+            <button id="resumeBtn" class="btn primary">Resume</button>
+            <button id="pauseRestartBtn" class="btn secondary">Restart Sector</button>
+            <button id="backToTitleBtn" class="btn ghost">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Clear Overlay -->
+      <section id="levelClearOverlay" class="overlay hidden">
+        <div class="overlay-card compact">
+          <p class="eyebrow">SECTOR CLEARED</p>
+          <h2 id="clearTitle">Frostbite Ridge Complete</h2>
+          <p id="clearStats" class="lead"></p>
+          <div class="cta-row">
+            <button id="nextLevelBtn" class="btn primary">Proceed to Sector 2</button>
+            <button id="replayLevelBtn" class="btn secondary">Replay Sector</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverOverlay" class="overlay hidden">
+        <div class="overlay-card compact danger">
+          <p class="eyebrow">SIGNAL LOST</p>
+          <h2 id="loseTitle">Hypothermia</h2>
+          <p id="loseReason" class="lead"></p>
+          <div class="cta-row">
+            <button id="retryBtn" class="btn primary">Retry Sector (R)</button>
+            <button id="loseMenuBtn" class="btn ghost">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Campaign Victory Overlay -->
+      <section id="victoryOverlay" class="overlay hidden">
+        <div class="overlay-card compact success">
+          <p class="eyebrow">ORBITAL EXTRACTION COMPLETE</p>
+          <h2>Escaped the Glacier!</h2>
+          <p id="victoryStats" class="lead"></p>
+          <div class="cta-row">
+            <button id="playAgainBtn" class="btn primary">Play Again</button>
+            <button id="victoryMenuBtn" class="btn ghost">Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="hint-bar">
+      <span id="hintText">Tip: Exhale (Left Click / Space) pushes Glacier Blocks and stokes Thermal Braziers to melt Frozen Barriers.</span>
+    </footer>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/assets.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

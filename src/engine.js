@@ -1,0 +1,675 @@
+(function (global) {
+  "use strict";
+
+  const COLS = 20;
+  const ROWS = 12;
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function dist(x1, y1, x2, y2) {
+    return Math.hypot(x2 - x1, y2 - y1);
+  }
+
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  class GameEngine {
+    constructor(canvas, callbacks) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.callbacks = callbacks || {};
+
+      this.state = "TITLE"; // TITLE, PLAYING, PAUSED, LEVEL_CLEAR, GAME_OVER, VICTORY
+      this.levelIndex = 0;
+      this.time = 0;
+      this.levelTime = 0;
+      this.totalTime = 0;
+      this.restarts = 0;
+
+      this.keys = new Set();
+      this.mouse = { x: 480, y: 288, leftDown: false, rightDown: false };
+
+      this.particles = [];
+      this.crackedTimers = new Map();
+      this.exhaleCooldown = 0;
+
+      this.loadLevel(0, false);
+    }
+
+    loadLevel(index, startPlaying = true) {
+      const def = global.GlacierLevels[index];
+      this.levelIndex = index;
+      this.levelDef = def;
+      this.levelTime = 0;
+
+      // Deep-clone grid
+      this.grid = def.grid.map((row) => row.slice());
+      this.crackedTimers.clear();
+      this.particles = [];
+      this.exhaleCooldown = 0;
+
+      this.stormTimer = 0;
+      this.stormActive = false;
+
+      const ts = global.TILE_SIZE;
+      this.player = {
+        x: def.playerStart.gx * ts + ts / 2,
+        y: def.playerStart.gy * ts + ts / 2,
+        vx: 0,
+        vy: 0,
+        radius: 14,
+        aimAngle: 0,
+        warmth: 100,
+        pressure: 100,
+        hurtTimer: 0
+      };
+
+      this.plates = def.plates.map((p) => ({ gx: p.gx, gy: p.gy, active: false }));
+      this.braziers = def.braziers.map((b) => ({
+        gx: b.gx,
+        gy: b.gy,
+        meltRadius: b.meltRadius,
+        stoked: Boolean(b.stoked)
+      }));
+      this.blocks = def.blocks.map((b) => ({
+        x: b.gx * ts + ts / 2,
+        y: b.gy * ts + ts / 2,
+        vx: 0,
+        vy: 0,
+        size: 34
+      }));
+      this.shards = def.shards.map((s) => ({
+        x: s.gx * ts + ts / 2,
+        y: s.gy * ts + ts / 2,
+        collected: false
+      }));
+      this.wisps = def.wisps.map((w) => ({
+        x: w.gx * ts + ts / 2,
+        y: w.gy * ts + ts / 2,
+        vx: w.vx,
+        vy: w.vy,
+        minX: w.minX * ts + ts / 2,
+        maxX: w.maxX * ts + ts / 2,
+        minY: w.minY * ts + ts / 2,
+        maxY: w.maxY * ts + ts / 2,
+        radius: 13,
+        stunTimer: 0
+      }));
+
+      this.exit = { gx: def.exit.gx, gy: def.exit.gy };
+      this.exitUnlocked = false;
+
+      if (startPlaying) {
+        this.state = "PLAYING";
+      }
+      this.emitHud();
+    }
+
+    startCampaign(levelIdx = 0) {
+      this.totalTime = 0;
+      this.restarts = 0;
+      this.loadLevel(levelIdx, true);
+    }
+
+    restartLevel() {
+      this.restarts += 1;
+      this.loadLevel(this.levelIndex, true);
+    }
+
+    togglePause() {
+      if (this.state === "PLAYING") {
+        this.state = "PAUSED";
+      } else if (this.state === "PAUSED") {
+        this.state = "PLAYING";
+      }
+      this.emitState();
+    }
+
+    tileAtPixel(px, py) {
+      const gx = Math.floor(px / global.TILE_SIZE);
+      const gy = Math.floor(py / global.TILE_SIZE);
+      if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return "WALL";
+      return this.grid[gy][gx];
+    }
+
+    isSolidTile(tile) {
+      return tile === "WALL" || tile === "FROZEN_BARRIER";
+    }
+
+    circleHitsSolid(cx, cy, r, treatCrevasseSolid = false) {
+      const minGx = Math.floor((cx - r) / global.TILE_SIZE);
+      const maxGx = Math.floor((cx + r) / global.TILE_SIZE);
+      const minGy = Math.floor((cy - r) / global.TILE_SIZE);
+      const maxGy = Math.floor((cy + r) / global.TILE_SIZE);
+
+      for (let gy = minGy; gy <= maxGy; gy++) {
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const tile = gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS ? "WALL" : this.grid[gy][gx];
+          const solid = this.isSolidTile(tile) || (treatCrevasseSolid && tile === "CREVASSE");
+          if (!solid) continue;
+
+          const rx = gx * global.TILE_SIZE;
+          const ry = gy * global.TILE_SIZE;
+          const nearX = clamp(cx, rx, rx + global.TILE_SIZE);
+          const nearY = clamp(cy, ry, ry + global.TILE_SIZE);
+          if (dist(cx, cy, nearX, nearY) < r) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    spawnParticles(x, y, angle, spread, speed, count, color, life = 0.45) {
+      for (let i = 0; i < count; i++) {
+        const a = angle + (Math.random() - 0.5) * spread;
+        const spd = speed * (0.6 + Math.random() * 0.6);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          life,
+          maxLife: life,
+          color,
+          size: 2 + Math.random() * 2.5
+        });
+      }
+    }
+
+    triggerExhale() {
+      if (this.state !== "PLAYING" || this.exhaleCooldown > 0) return;
+      if (this.player.pressure < 14) return;
+
+      const overcharged = this.player.pressure >= 80;
+      this.player.pressure = Math.max(0, this.player.pressure - (overcharged ? 26 : 18));
+      this.exhaleCooldown = 0.24;
+
+      global.GlacierAudio.exhale(overcharged);
+
+      const range = overcharged ? 195 : 150;
+      const coneHalf = overcharged ? 0.65 : 0.52;
+      const impulse = overcharged ? 260 : 185;
+      const aim = this.player.aimAngle;
+
+      // Visual wind cone
+      this.spawnParticles(
+        this.player.x + Math.cos(aim) * 18,
+        this.player.y + Math.sin(aim) * 18,
+        aim,
+        coneHalf * 1.4,
+        overcharged ? 360 : 270,
+        overcharged ? 22 : 14,
+        overcharged ? "#a8f5ff" : "#5ce1e6",
+        0.35
+      );
+
+      // Recoil glide on ice/floor
+      const recoil = overcharged ? 110 : 70;
+      this.player.vx -= Math.cos(aim) * recoil;
+      this.player.vy -= Math.sin(aim) * recoil;
+
+      // Push Glacier Blocks
+      for (const b of this.blocks) {
+        const d = dist(this.player.x, this.player.y, b.x, b.y);
+        if (d <= range) {
+          const angTo = Math.atan2(b.y - this.player.y, b.x - this.player.x);
+          if (Math.abs(angleDiff(angTo, aim)) <= coneHalf) {
+            const factor = 1 - d / (range * 1.25);
+            b.vx += Math.cos(aim) * impulse * factor;
+            b.vy += Math.sin(aim) * impulse * factor;
+          }
+        }
+      }
+
+      // Knock back Cryo-Wisps
+      for (const w of this.wisps) {
+        const d = dist(this.player.x, this.player.y, w.x, w.y);
+        if (d <= range + 20) {
+          const angTo = Math.atan2(w.y - this.player.y, w.x - this.player.x);
+          if (Math.abs(angleDiff(angTo, aim)) <= coneHalf + 0.1) {
+            w.x += Math.cos(aim) * 48;
+            w.y += Math.sin(aim) * 48;
+            w.stunTimer = 1.1;
+          }
+        }
+      }
+
+      // Stoke Thermal Braziers & Melt Frozen Barriers
+      for (const br of this.braziers) {
+        const bx = br.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const by = br.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const d = dist(this.player.x, this.player.y, bx, by);
+        if (d <= range) {
+          const angTo = Math.atan2(by - this.player.y, bx - this.player.x);
+          if (Math.abs(angleDiff(angTo, aim)) <= coneHalf) {
+            if (!br.stoked) {
+              br.stoked = true;
+              global.GlacierAudio.brazier();
+              this.meltNearbyBarriers(bx, by, br.meltRadius);
+            }
+            this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 70, 14, "#ffbe55", 0.5);
+          }
+        }
+      }
+    }
+
+    meltNearbyBarriers(bx, by, radius) {
+      let meltedAny = false;
+      for (let gy = 0; gy < ROWS; gy++) {
+        for (let gx = 0; gx < COLS; gx++) {
+          if (this.grid[gy][gx] !== "FROZEN_BARRIER") continue;
+          const tx = gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+          const ty = gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+          if (dist(bx, by, tx, ty) <= radius) {
+            this.grid[gy][gx] = "FLOOR";
+            meltedAny = true;
+            this.spawnParticles(tx, ty, 0, Math.PI * 2, 85, 16, "#9bf0ff", 0.55);
+          }
+        }
+      }
+      if (meltedAny) {
+        global.GlacierAudio.melt();
+      }
+    }
+
+    updateInhale(dt) {
+      const inhaling =
+        this.mouse.rightDown ||
+        this.keys.has("KeyE") ||
+        this.keys.has("ShiftLeft") ||
+        this.keys.has("ShiftRight");
+
+      if (!inhaling) return false;
+
+      global.GlacierAudio.inhale();
+      this.player.pressure = Math.min(100, this.player.pressure + 48 * dt);
+
+      const aim = this.player.aimAngle;
+      const pullRange = 170;
+
+      // Stabilize on ice
+      this.player.vx *= Math.pow(0.25, dt);
+      this.player.vy *= Math.pow(0.25, dt);
+
+      if (Math.random() < 0.45) {
+        const px = this.player.x + Math.cos(aim) * 110;
+        const py = this.player.y + Math.sin(aim) * 110;
+        this.spawnParticles(px, py, aim + Math.PI, 0.4, 150, 1, "#7ce8ff", 0.3);
+      }
+
+      // Pull Glacier Blocks toward player
+      for (const b of this.blocks) {
+        const d = dist(this.player.x, this.player.y, b.x, b.y);
+        if (d > 34 && d <= pullRange) {
+          const angTo = Math.atan2(b.y - this.player.y, b.x - this.player.x);
+          if (Math.abs(angleDiff(angTo, aim)) <= 0.65) {
+            b.vx -= Math.cos(angTo) * 230 * dt;
+            b.vy -= Math.sin(angTo) * 230 * dt;
+          }
+        }
+      }
+
+      // Pull Ember Shards toward player
+      for (const s of this.shards) {
+        if (s.collected) continue;
+        const d = dist(this.player.x, this.player.y, s.x, s.y);
+        if (d <= pullRange) {
+          const ang = Math.atan2(this.player.y - s.y, this.player.x - s.x);
+          s.x += Math.cos(ang) * 140 * dt;
+          s.y += Math.sin(ang) * 140 * dt;
+        }
+      }
+
+      return true;
+    }
+
+    update(dt) {
+      this.time += dt;
+      if (this.state !== "PLAYING") return;
+
+      this.levelTime += dt;
+      this.totalTime += dt;
+      this.exhaleCooldown = Math.max(0, this.exhaleCooldown - dt);
+      this.player.hurtTimer = Math.max(0, this.player.hurtTimer - dt);
+
+      // Update aim angle toward mouse
+      this.player.aimAngle = Math.atan2(this.mouse.y - this.player.y, this.mouse.x - this.player.x);
+
+      // Storm cycle (Level 2)
+      if (this.levelDef.hasStorm) {
+        this.stormTimer = (this.stormTimer + dt) % 12;
+        this.stormActive = this.stormTimer >= 8;
+        if (this.stormActive && Math.random() < 0.7) {
+          this.particles.push({
+            x: 960,
+            y: Math.random() * 576,
+            vx: -420 - Math.random() * 140,
+            vy: 35 + Math.random() * 30,
+            life: 2.1,
+            maxLife: 2.1,
+            color: "#cceeff",
+            size: 2
+          });
+        }
+      } else {
+        this.stormActive = false;
+      }
+
+      // Movement input
+      let mx = 0;
+      let my = 0;
+      if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) my -= 1;
+      if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) my += 1;
+      if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) mx -= 1;
+      if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) mx += 1;
+      if (mx !== 0 && my !== 0) {
+        const inv = 1 / Math.SQRT2;
+        mx *= inv;
+        my *= inv;
+      }
+
+      const currentTile = this.tileAtPixel(this.player.x, this.player.y);
+      const onIce = currentTile === "ICE";
+      const accel = onIce ? 520 : 1200;
+      const damping = onIce ? 0.25 : 0.0008;
+
+      this.player.vx += mx * accel * dt;
+      this.player.vy += my * accel * dt;
+      if (this.stormActive) {
+        this.player.vx -= 140 * dt;
+      }
+      this.player.vx *= Math.pow(damping, dt);
+      this.player.vy *= Math.pow(damping, dt);
+
+      const maxSpd = onIce ? 250 : 185;
+      const spd = Math.hypot(this.player.vx, this.player.vy);
+      if (spd > maxSpd) {
+        this.player.vx = (this.player.vx / spd) * maxSpd;
+        this.player.vy = (this.player.vy / spd) * maxSpd;
+      }
+
+      // Passive pressure regen + Inhale
+      this.player.pressure = Math.min(100, this.player.pressure + 10 * dt);
+      this.updateInhale(dt);
+
+      // Move player with solid & block collision
+      this.moveCircleWithCollisions(this.player, dt, false);
+
+      // Check Crevasse fall
+      const landedTile = this.tileAtPixel(this.player.x, this.player.y);
+      if (landedTile === "CREVASSE") {
+        this.triggerLose("Abyssal Fall", "You plunged into an open glacial crevasse.");
+        return;
+      }
+
+      // Cracked ice timer
+      if (landedTile === "CRACKED") {
+        const gx = Math.floor(this.player.x / global.TILE_SIZE);
+        const gy = Math.floor(this.player.y / global.TILE_SIZE);
+        const key = `${gx},${gy}`;
+        const prev = this.crackedTimers.get(key) || 0;
+        const next = prev + dt;
+        this.crackedTimers.set(key, next);
+        if (next >= 0.72) {
+          this.grid[gy][gx] = "CREVASSE";
+          global.GlacierAudio.crack();
+          this.spawnParticles(
+            gx * global.TILE_SIZE + 24,
+            gy * global.TILE_SIZE + 24,
+            0,
+            Math.PI * 2,
+            90,
+            14,
+            "#8cd9ff",
+            0.45
+          );
+        }
+      }
+
+      // Update Glacier Blocks
+      for (const b of this.blocks) {
+        const bTile = this.tileAtPixel(b.x, b.y);
+        const bOnIce = bTile === "ICE";
+        if (this.stormActive && bOnIce) {
+          b.vx -= 45 * dt;
+        }
+        b.vx *= Math.pow(bOnIce ? 0.32 : 0.002, dt);
+        b.vy *= Math.pow(bOnIce ? 0.32 : 0.002, dt);
+
+        const half = b.size / 2;
+        const nx = b.x + b.vx * dt;
+        if (!this.circleHitsSolid(nx, b.y, half, true) && !this.blockHitsOther(b, nx, b.y)) {
+          b.x = nx;
+        } else {
+          b.vx = 0;
+        }
+        const ny = b.y + b.vy * dt;
+        if (!this.circleHitsSolid(b.x, ny, half, true) && !this.blockHitsOther(b, b.x, ny)) {
+          b.y = ny;
+        } else {
+          b.vy = 0;
+        }
+      }
+
+      // Update Rune Plates
+      let activePlates = 0;
+      for (const p of this.plates) {
+        const px = p.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const py = p.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const wasActive = p.active;
+        p.active = this.blocks.some((b) => dist(b.x, b.y, px, py) < 20);
+        if (p.active && !wasActive) {
+          global.GlacierAudio.plate();
+        }
+        if (p.active) activePlates += 1;
+      }
+      this.exitUnlocked = activePlates === this.plates.length;
+
+      // Collect Ember Shards
+      for (const s of this.shards) {
+        if (s.collected) continue;
+        if (dist(this.player.x, this.player.y, s.x, s.y) < this.player.radius + 12) {
+          s.collected = true;
+          this.player.warmth = Math.min(100, this.player.warmth + 24);
+          this.player.pressure = Math.min(100, this.player.pressure + 25);
+          global.GlacierAudio.pickup();
+          this.spawnParticles(s.x, s.y, 0, Math.PI * 2, 80, 10, "#ffbe55", 0.4);
+        }
+      }
+
+      // Update Cryo-Wisps
+      for (const w of this.wisps) {
+        if (w.stunTimer > 0) {
+          w.stunTimer -= dt;
+        } else {
+          w.x += w.vx * dt;
+          w.y += w.vy * dt;
+          if (w.x < w.minX || w.x > w.maxX) w.vx *= -1;
+          if (w.y < w.minY || w.y > w.maxY) w.vy *= -1;
+          w.x = clamp(w.x, w.minX, w.maxX);
+          w.y = clamp(w.y, w.minY, w.maxY);
+        }
+
+        if (dist(this.player.x, this.player.y, w.x, w.y) < this.player.radius + w.radius) {
+          if (this.player.hurtTimer <= 0) {
+            this.player.warmth = Math.max(0, this.player.warmth - 22);
+            this.player.hurtTimer = 0.75;
+            global.GlacierAudio.hit();
+            this.spawnParticles(this.player.x, this.player.y, 0, Math.PI * 2, 110, 12, "#c084fc", 0.4);
+          }
+        }
+      }
+
+      // Warmth calculation (Braziers vs Alpine Cold / Storm)
+      let nearBrazier = false;
+      for (const br of this.braziers) {
+        const bx = br.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const by = br.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const heatRadius = br.stoked ? 110 : 78;
+        if (dist(this.player.x, this.player.y, bx, by) <= heatRadius) {
+          nearBrazier = true;
+          this.player.warmth = Math.min(100, this.player.warmth + (br.stoked ? 22 : 14) * dt);
+        }
+      }
+      if (!nearBrazier) {
+        const decay = this.levelDef.warmthDecay * (this.stormActive ? 2.1 : 1.0);
+        this.player.warmth = Math.max(0, this.player.warmth - decay * dt);
+      }
+
+      if (this.player.warmth <= 0) {
+        this.triggerLose("Hypothermia", "Your Suit Thermal Core dropped to 0%.");
+        return;
+      }
+
+      // Update Particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          this.particles.splice(i, 1);
+        }
+      }
+
+      // Check Exit Pod
+      if (this.exitUnlocked) {
+        const ex = this.exit.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const ey = this.exit.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        if (dist(this.player.x, this.player.y, ex, ey) < 22) {
+          this.triggerLevelWin();
+        }
+      }
+
+      this.emitHud();
+    }
+
+    moveCircleWithCollisions(entity, dt) {
+      const nx = entity.x + entity.vx * dt;
+      if (!this.circleHitsSolid(nx, entity.y, entity.radius, false) && !this.hitsAnyBlock(nx, entity.y, entity.radius)) {
+        entity.x = nx;
+      } else {
+        entity.vx = 0;
+      }
+
+      const ny = entity.y + entity.vy * dt;
+      if (!this.circleHitsSolid(entity.x, ny, entity.radius, false) && !this.hitsAnyBlock(entity.x, ny, entity.radius)) {
+        entity.y = ny;
+      } else {
+        entity.vy = 0;
+      }
+    }
+
+    hitsAnyBlock(cx, cy, r) {
+      for (const b of this.blocks) {
+        const half = b.size / 2;
+        const nearX = clamp(cx, b.x - half, b.x + half);
+        const nearY = clamp(cy, b.y - half, b.y + half);
+        if (dist(cx, cy, nearX, nearY) < r) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    blockHitsOther(self, nx, ny) {
+      for (const other of this.blocks) {
+        if (other === self) continue;
+        if (Math.abs(nx - other.x) < self.size && Math.abs(ny - other.y) < self.size) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    triggerLevelWin() {
+      global.GlacierAudio.win();
+      if (this.levelIndex < global.GlacierLevels.length - 1) {
+        this.state = "LEVEL_CLEAR";
+      } else {
+        this.state = "VICTORY";
+      }
+      this.emitState();
+    }
+
+    triggerLose(title, reason) {
+      global.GlacierAudio.lose();
+      this.loseInfo = { title, reason };
+      this.state = "GAME_OVER";
+      this.emitState();
+    }
+
+    emitHud() {
+      if (this.callbacks.onHud) {
+        const activeCount = this.plates.filter((p) => p.active).length;
+        this.callbacks.onHud({
+          sectorName: this.levelDef.name,
+          hint: this.levelDef.hint,
+          warmth: Math.round(this.player.warmth),
+          pressure: Math.round(this.player.pressure),
+          platesActive: activeCount,
+          platesTotal: this.plates.length,
+          exitUnlocked: this.exitUnlocked,
+          stormActive: this.stormActive
+        });
+      }
+    }
+
+    emitState() {
+      if (this.callbacks.onStateChange) {
+        this.callbacks.onStateChange(this.state, {
+          levelIndex: this.levelIndex,
+          levelName: this.levelDef.name,
+          levelTime: this.levelTime,
+          totalTime: this.totalTime,
+          warmth: Math.round(this.player.warmth),
+          restarts: this.restarts,
+          loseInfo: this.loseInfo
+        });
+      }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      const art = global.GlacierArt;
+      art.drawBackdrop(ctx, this.canvas.width, this.canvas.height, this.time, this.stormActive);
+
+      // Draw grid tiles
+      for (let gy = 0; gy < ROWS; gy++) {
+        for (let gx = 0; gx < COLS; gx++) {
+          art.drawTile(ctx, this.grid[gy][gx], gx, gy, this.time, this.crackedTimers);
+        }
+      }
+
+      // Draw plates, braziers, exit
+      for (const p of this.plates) art.drawPlate(ctx, p, this.time);
+      for (const br of this.braziers) art.drawBrazier(ctx, br, this.time);
+      art.drawExitPod(ctx, this.exit, this.exitUnlocked, this.time);
+
+      // Draw shards, blocks, wisps, player
+      for (const s of this.shards) art.drawShard(ctx, s, this.time);
+      for (const b of this.blocks) art.drawBlock(ctx, b);
+      for (const w of this.wisps) art.drawWisp(ctx, w, this.time);
+      art.drawPlayer(ctx, this.player, this.time);
+
+      // Draw particles
+      for (const pt of this.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  global.GlacierEngine = GameEngine;
+})(window);
