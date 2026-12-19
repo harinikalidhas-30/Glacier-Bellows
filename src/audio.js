@@ -113,6 +113,14 @@
       this.playNoise(0.12, 1400, 0.11);
     }
 
+    jump() {
+      this.playTone(260, 0.13, "sine", 0.09, 480);
+    }
+
+    land(onIce = false) {
+      this.playNoise(0.08, onIce ? 1600 : 850, 0.07);
+    }
+
     win() {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, idx) => {

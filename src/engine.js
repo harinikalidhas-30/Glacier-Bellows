@@ -68,7 +68,16 @@
         aimAngle: 0,
         warmth: 100,
         pressure: 100,
-        hurtTimer: 0
+        hurtTimer: 0,
+        z: 0,
+        vz: 0,
+        onGround: true,
+        coyoteTimer: 0,
+        jumpBuffer: 0,
+        walkPhase: 0,
+        facing: 1,
+        landSquash: 0,
+        falling: false
       };
 
       this.plates = def.plates.map((p) => ({ gx: p.gx, gy: p.gy, active: false }));
@@ -184,8 +193,13 @@
       }
     }
 
+    triggerJump() {
+      if (this.state !== "PLAYING" || this.player.falling) return;
+      this.player.jumpBuffer = 0.14;
+    }
+
     triggerExhale() {
-      if (this.state !== "PLAYING" || this.exhaleCooldown > 0) return;
+      if (this.state !== "PLAYING" || this.exhaleCooldown > 0 || this.player.falling) return;
       if (this.player.pressure < 14) return;
 
       const overcharged = this.player.pressure >= 80;
@@ -340,9 +354,20 @@
       this.totalTime += dt;
       this.exhaleCooldown = Math.max(0, this.exhaleCooldown - dt);
       this.player.hurtTimer = Math.max(0, this.player.hurtTimer - dt);
+      this.player.landSquash = Math.max(0, this.player.landSquash - dt * 6);
 
       // Update aim angle toward mouse
       this.player.aimAngle = Math.atan2(this.mouse.y - this.player.y, this.mouse.x - this.player.x);
+
+      // Handle falling into an open crevasse
+      if (this.player.falling) {
+        this.player.vz -= 780 * dt;
+        this.player.z += this.player.vz * dt;
+        if (this.player.z <= -46) {
+          this.triggerLose("Abyssal Fall", "You plunged into an open glacial crevasse.");
+        }
+        return;
+      }
 
       // Storm cycle (Level 2)
       if (this.levelDef.hasStorm) {
@@ -377,10 +402,14 @@
         my *= inv;
       }
 
+      if (mx !== 0) {
+        this.player.facing = mx > 0 ? 1 : -1;
+      }
+
       const currentTile = this.tileAtPixel(this.player.x, this.player.y);
       const onIce = currentTile === "ICE";
-      const accel = onIce ? 520 : 1200;
-      const damping = onIce ? 0.25 : 0.0008;
+      const accel = !this.player.onGround ? 760 : onIce ? 560 : 1350;
+      const damping = !this.player.onGround ? 0.35 : onIce ? 0.25 : 0.0008;
 
       this.player.vx += mx * accel * dt;
       this.player.vy += my * accel * dt;
@@ -390,29 +419,79 @@
       this.player.vx *= Math.pow(damping, dt);
       this.player.vy *= Math.pow(damping, dt);
 
-      const maxSpd = onIce ? 250 : 185;
+      const maxSpd = onIce ? 250 : 195;
       const spd = Math.hypot(this.player.vx, this.player.vy);
       if (spd > maxSpd) {
         this.player.vx = (this.player.vx / spd) * maxSpd;
         this.player.vy = (this.player.vy / spd) * maxSpd;
       }
 
+      // Gravity, jumping & platform landing
+      this.player.coyoteTimer = this.player.onGround ? 0.1 : Math.max(0, this.player.coyoteTimer - dt);
+      this.player.jumpBuffer = Math.max(0, this.player.jumpBuffer - dt);
+
+      if (this.player.jumpBuffer > 0 && this.player.coyoteTimer > 0) {
+        this.player.vz = 275;
+        this.player.z = Math.max(this.player.z, 1);
+        this.player.onGround = false;
+        this.player.coyoteTimer = 0;
+        this.player.jumpBuffer = 0;
+        global.GlacierAudio.jump();
+        this.spawnParticles(this.player.x, this.player.y + 8, -Math.PI / 2, Math.PI, 65, 8, "#d8f4ff", 0.3);
+      }
+
+      if (!this.player.onGround || this.player.z > 0) {
+        this.player.vz -= 820 * dt;
+        this.player.z += this.player.vz * dt;
+      }
+
+      // Walking animation & subtle snow footprints
+      if (this.player.onGround && spd > 18) {
+        this.player.walkPhase += spd * dt * 0.085;
+        if (Math.random() < 0.2) {
+          this.spawnParticles(this.player.x, this.player.y + 10, Math.PI, 0.8, 22, 1, "#cceeff", 0.24);
+        }
+      }
+
       // Passive pressure regen + Inhale
       this.player.pressure = Math.min(100, this.player.pressure + 10 * dt);
       this.updateInhale(dt);
 
-      // Move player with solid & block collision
+      // Move player with solid & block collision, keeping inside playable bounds
       this.moveCircleWithCollisions(this.player, dt, false);
+      this.player.x = clamp(this.player.x, this.player.radius, this.canvas.width - this.player.radius);
+      this.player.y = clamp(this.player.y, this.player.radius, this.canvas.height - this.player.radius);
 
-      // Check Crevasse fall
+      // Landing / Crevasse check when z <= 0
       const landedTile = this.tileAtPixel(this.player.x, this.player.y);
-      if (landedTile === "CREVASSE") {
-        this.triggerLose("Abyssal Fall", "You plunged into an open glacial crevasse.");
-        return;
+      if (this.player.z <= 0) {
+        if (landedTile === "CREVASSE") {
+          this.player.onGround = false;
+          this.player.falling = true;
+          this.player.vz = Math.min(this.player.vz, -40);
+          return;
+        }
+        if (!this.player.onGround) {
+          this.player.landSquash = 1;
+          global.GlacierAudio.land(landedTile === "ICE");
+          this.spawnParticles(
+            this.player.x,
+            this.player.y + 10,
+            0,
+            Math.PI * 2,
+            55,
+            7,
+            landedTile === "ICE" ? "#a8f5ff" : "#e2f6ff",
+            0.28
+          );
+        }
+        this.player.z = 0;
+        this.player.vz = 0;
+        this.player.onGround = true;
       }
 
-      // Cracked ice timer
-      if (landedTile === "CRACKED") {
+      // Cracked ice timer (only when standing on it)
+      if (this.player.onGround && landedTile === "CRACKED") {
         const gx = Math.floor(this.player.x / global.TILE_SIZE);
         const gy = Math.floor(this.player.y / global.TILE_SIZE);
         const key = `${gx},${gy}`;
@@ -499,7 +578,7 @@
           w.y = clamp(w.y, w.minY, w.maxY);
         }
 
-        if (dist(this.player.x, this.player.y, w.x, w.y) < this.player.radius + w.radius) {
+        if (this.player.z <= 16 && dist(this.player.x, this.player.y, w.x, w.y) < this.player.radius + w.radius) {
           if (this.player.hurtTimer <= 0) {
             this.player.warmth = Math.max(0, this.player.warmth - 22);
             this.player.hurtTimer = 0.75;

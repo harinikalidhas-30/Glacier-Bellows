@@ -125,6 +125,8 @@
     engine.keys.add(e.code);
     if (e.code === "Space") {
       e.preventDefault();
+      engine.triggerJump();
+    } else if (e.code === "KeyF") {
       engine.triggerExhale();
     } else if (e.code === "KeyR" && engine.state !== "TITLE") {
       engine.restartLevel();

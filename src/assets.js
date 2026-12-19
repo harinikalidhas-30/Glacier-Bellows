@@ -522,33 +522,93 @@
     }
 
     drawPlayer(ctx, player, time) {
+      const z = player.z || 0;
+      const facing = player.facing || 1;
+      const walkPhase = player.walkPhase || 0;
+      const isMoving = Math.hypot(player.vx, player.vy) > 15;
+      const airborne = z > 1;
+
+      // Ground shadow (shrinks as player jumps higher; hidden when falling into abyss)
+      if (!player.falling) {
+        const shadowScale = Math.max(0.45, 1 - z / 65);
+        ctx.save();
+        ctx.translate(player.x, player.y + 12);
+        ctx.scale(shadowScale, shadowScale * 0.55);
+        ctx.fillStyle = `rgba(4, 10, 22, ${(0.48 * shadowScale).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Character body elevated by z
       ctx.save();
-      ctx.translate(player.x, player.y);
+      const fallScale = player.falling ? Math.max(0.15, 1 + z / 55) : 1;
+      const walkBob = !airborne && isMoving ? Math.abs(Math.sin(walkPhase)) * 2.2 : 0;
+      const stretchY = airborne ? 1 + Math.min(0.14, Math.abs(player.vz || 0) * 0.00045) : 1 - (player.landSquash || 0) * 0.18;
+      const stretchX = 2 - stretchY;
+
+      ctx.translate(player.x, player.y - z - walkBob);
+      ctx.scale(fallScale * stretchX, fallScale * stretchY);
+      if (player.falling) {
+        ctx.globalAlpha = Math.max(0, 1 + z / 48);
+      }
+
+      // Fluttering alpine scarf behind character
+      const scarfWave = Math.sin(time * 9 + walkPhase) * 2.5;
+      ctx.fillStyle = "#ff9f43";
+      ctx.beginPath();
+      ctx.moveTo(-facing * 4, -2);
+      ctx.quadraticCurveTo(-facing * 14, -4 + scarfWave, -facing * 18, 2 + scarfWave);
+      ctx.lineTo(-facing * 14, 6 + scarfWave);
+      ctx.closePath();
+      ctx.fill();
+
+      // Thermal backpack
+      ctx.fillStyle = "#2b4d78";
+      ctx.fillRect(facing > 0 ? -13 : 5, -7, 8, 13);
+      ctx.fillStyle = "#ffbe55";
+      ctx.fillRect(facing > 0 ? -12 : 7, -4, 5, 3);
+
+      // Animated boots (walking stride or tucked jump pose)
+      const stride = airborne ? 3 : isMoving ? Math.sin(walkPhase) * 5.5 : 0;
+      const liftL = airborne ? -3 : isMoving ? Math.max(0, -Math.cos(walkPhase) * 2.5) : 0;
+      const liftR = airborne ? -3 : isMoving ? Math.max(0, Math.cos(walkPhase) * 2.5) : 0;
+      ctx.fillStyle = "#162944";
+      ctx.fillRect(-7 + stride * 0.6, 8 + liftL, 6, 5);
+      ctx.fillRect(1 - stride * 0.6, 8 + liftR, 6, 5);
 
       // Bellows nozzle pointing toward aimAngle
       ctx.save();
       ctx.rotate(player.aimAngle);
       ctx.fillStyle = "#7ce8ff";
-      ctx.fillRect(8, -4, 14, 8);
+      ctx.fillRect(7, -3.5, 14, 7);
       ctx.fillStyle = "#e8f6ff";
-      ctx.fillRect(19, -5, 4, 10);
+      ctx.fillRect(19, -4.5, 4, 9);
       ctx.restore();
 
-      // Suit body
-      ctx.fillStyle = player.hurtTimer > 0 && Math.floor(time * 20) % 2 === 0 ? "#ff6b81" : "#eaf6ff";
+      // Parka / exo-suit torso & hood
+      const hurtFlash = player.hurtTimer > 0 && Math.floor(time * 20) % 2 === 0;
+      ctx.fillStyle = hurtFlash ? "#ff6b81" : "#eaf6ff";
       ctx.beginPath();
-      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.arc(0, -1, player.radius - 1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.strokeStyle = "#38bdf8";
       ctx.stroke();
 
-      // Visor
-      const vx = Math.cos(player.aimAngle) * 4;
-      const vy = Math.sin(player.aimAngle) * 4;
+      // Fur/frost collar
+      ctx.fillStyle = "#bdeeff";
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 10, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Helmet visor
+      const vx = Math.cos(player.aimAngle) * 3.5;
+      const vy = Math.sin(player.aimAngle) * 2.5 - 2;
       ctx.fillStyle = "#0b1e36";
       ctx.beginPath();
-      ctx.arc(vx, vy, 7, 0, Math.PI * 2);
+      ctx.arc(vx, vy, 6.8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#5ce1e6";
