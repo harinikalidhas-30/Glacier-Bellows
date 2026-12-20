@@ -81,3 +81,8 @@ The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-s
 ## 9. Interactive Bellows Controls
 - The pressure gauge updates continuously while the player holds the keyboard or mouse control. Releasing discharges stored pressure into the linked hearth and bridge.
 - A short press produces a small puff; sustained pumping builds a stronger, longer airflow. The existing exhale, inhale, block-pushing, hearth-maintenance, and bridge mechanics remain available.
+
+## 10. Airflow and Pressure Management
+- Each bellows assembly stores pressure in the bounded 0–100% range while compressed. Releasing consumes the stored charge into a separate airflow reservoir, which drains as mechanisms use it.
+- Airflow powers linked hearth heating, bridge connection visuals, and the assembly's block-pushing lane; connected output and heating strength scale with remaining supply.
+- The assembly shows separate live stored-pressure and airflow meters. A HUD airflow indicator reports the average available supply across assemblies.

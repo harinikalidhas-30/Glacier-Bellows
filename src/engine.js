@@ -3,6 +3,9 @@
 
   const COLS = 20;
   const ROWS = 12;
+  const MIN_PRESSURE = 0;
+  const MAX_PRESSURE = 100;
+  const AIRFLOW_PRESSURE_CONSUMPTION = 38;
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
@@ -105,7 +108,8 @@
         dir: a.dir || { x: 1, y: 0 },
         linkedBrazier: a.linkedBrazier,
         linkedBridge: a.linkedBridge,
-        pressure: 0,
+        pressure: MIN_PRESSURE,
+        flowPressure: MIN_PRESSURE,
         compressAnim: 0,
         airflowTimer: 0,
         activated: false,
@@ -269,7 +273,7 @@
 
       this.bellowsPumpInput = source;
       this.activeBellowsAssembly = assembly;
-      assembly.pressure = Math.min(100, assembly.pressure + 18);
+      assembly.pressure = clamp(assembly.pressure + 18, MIN_PRESSURE, MAX_PRESSURE);
       assembly.state = "COMPRESSING";
       global.GlacierAudio.bellowsPump(assembly.pressure / 100);
       return true;
@@ -302,7 +306,7 @@
       }
 
       const releasedPressure = assembly.pressure;
-      assembly.pressure = 0;
+      assembly.pressure = MIN_PRESSURE;
       const ax = assembly.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
       const ay = assembly.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
       const dirAngle = Math.atan2(assembly.dir.y, assembly.dir.x);
@@ -320,10 +324,12 @@
       if (releasedPressure < 18) return true;
 
       assembly.activated = true;
-      assembly.airflowTimer = Math.max(
-        assembly.airflowTimer,
-        0.45 + (releasedPressure / 100) * 2.15
+      assembly.flowPressure = clamp(
+        assembly.flowPressure + releasedPressure,
+        MIN_PRESSURE,
+        MAX_PRESSURE
       );
+      assembly.airflowTimer = assembly.flowPressure / AIRFLOW_PRESSURE_CONSUMPTION;
       global.GlacierAudio.bellowsActivate();
       if (global.GlacierTutorial) {
         global.GlacierTutorial.trigger("airflow", 9);
@@ -795,9 +801,9 @@
         a.releaseFlash = Math.max(0, a.releaseFlash - dt);
 
         if (this.activeBellowsAssembly === a && this.bellowsPumpInput) {
-          a.pressure = Math.min(100, a.pressure + 65 * dt);
+          a.pressure = clamp(a.pressure + 65 * dt, MIN_PRESSURE, MAX_PRESSURE);
           a.state = "COMPRESSING";
-          const compression = a.pressure / 100;
+          const compression = a.pressure / MAX_PRESSURE;
           a.compressAnim += (compression - a.compressAnim) * (1 - Math.exp(-dt * 18));
         } else if (a.state === "EXPANDING") {
           a.compressAnim *= Math.exp(-dt * 10);
@@ -808,8 +814,13 @@
         } else if (a.state === "ACTIVATED" && a.airflowTimer <= 0) {
           a.state = "IDLE";
         }
+        a.flowPressure = Math.max(
+          MIN_PRESSURE,
+          a.flowPressure - AIRFLOW_PRESSURE_CONSUMPTION * dt
+        );
+        a.airflowTimer = a.flowPressure / AIRFLOW_PRESSURE_CONSUMPTION;
         if (!a.activated) {
-          a.pressure = Math.max(0, a.pressure - 6 * dt);
+          a.pressure = Math.max(MIN_PRESSURE, a.pressure - 6 * dt);
         }
         if (a.airflowTimer > 0) {
           const ax = a.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
@@ -820,15 +831,16 @@
             const proj = dx * a.dir.x + dy * a.dir.y;
             const perp = Math.abs(dx * -a.dir.y + dy * a.dir.x);
             if (proj > 0 && proj < 150 && perp < 32) {
-              b.vx += a.dir.x * 240 * dt;
-              b.vy += a.dir.y * 240 * dt;
+              const output = a.flowPressure / MAX_PRESSURE;
+              b.vx += a.dir.x * 240 * output * dt;
+              b.vy += a.dir.y * 240 * output * dt;
             }
           }
         }
       }
       for (const bridge of this.bridges) {
         const assembly = this.bellowsAssemblies[bridge.assemblyIndex];
-        bridge.airflowActive = assembly.airflowTimer > 0;
+        bridge.airflowActive = assembly.flowPressure > 0;
         bridge.inflateProgress = clamp(
           bridge.inflateProgress + (bridge.active ? 1 : -1) * dt * 4,
           0,
@@ -896,12 +908,17 @@
     updateHearths(dt) {
       for (let index = 0; index < this.braziers.length; index += 1) {
         const brazier = this.braziers[index];
-        const airflowActive = this.bellowsAssemblies.some(
-          (assembly) => assembly.linkedBrazier === index && assembly.airflowTimer > 0
+        const airflowStrength = clamp(
+          this.bellowsAssemblies
+            .filter((assembly) => assembly.linkedBrazier === index)
+            .reduce((pressure, assembly) => pressure + assembly.flowPressure, 0) / MAX_PRESSURE,
+          0,
+          1
         );
+        const airflowActive = airflowStrength > 0;
 
         if (airflowActive) {
-          this.heatBrazier(brazier, 42 * dt);
+          this.heatBrazier(brazier, 42 * airflowStrength * dt);
         } else {
           const coolingRate = 3.5 * (this.stormActive ? 1.4 : 1);
           brazier.temp = Math.max(0, brazier.temp - coolingRate * dt);
@@ -909,7 +926,7 @@
         }
 
         if (!brazier.completed) {
-          if (airflowActive && brazier.temp >= 70) {
+          if (airflowStrength >= 0.2 && brazier.temp >= 70) {
             brazier.maintenanceProgress += dt;
             if (brazier.maintenanceProgress >= 5) {
               brazier.completed = true;
@@ -990,6 +1007,11 @@
       if (this.callbacks.onHud) {
         const activeCount = this.plates.filter((p) => p.active).length;
         const requiredHearths = this.braziers.filter((br) => br.required);
+        const totalFlowPressure = this.bellowsAssemblies.reduce(
+          (total, assembly) => total + assembly.flowPressure,
+          0
+        );
+        const totalPressureCapacity = this.bellowsAssemblies.length * MAX_PRESSURE;
         this.callbacks.onHud({
           sectorName: this.levelDef.name,
           hint: this.levelDef.hint,
@@ -1007,6 +1029,10 @@
           })),
           hearthsComplete: requiredHearths.filter((br) => br.completed).length,
           hearthsRequired: requiredHearths.length,
+          airflowActive: totalFlowPressure > 0,
+          airflowPercent: totalPressureCapacity
+            ? Math.round((totalFlowPressure / totalPressureCapacity) * 100)
+            : 0,
           exitUnlocked: this.exitUnlocked,
           stormActive: this.stormActive,
           gustWarning: this.gustWarning,

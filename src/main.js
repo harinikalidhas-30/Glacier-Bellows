@@ -8,6 +8,7 @@
   const pressureValue = document.getElementById("pressureValue");
   const pressureBar = document.getElementById("pressureBar");
   const objectivePill = document.getElementById("objectivePill");
+  const airflowPill = document.getElementById("airflowPill");
   const stormPill = document.getElementById("stormPill");
   const hearthCount = document.getElementById("hearthCount");
   const hearthList = document.getElementById("hearthList");
@@ -91,6 +92,8 @@
       objectivePill.textContent = hud.exitUnlocked
         ? "Pod Unlocked!"
         : `Plates: ${hud.platesActive}/${hud.platesTotal} · Hearths: ${hud.hearthsComplete}/${hud.hearthsRequired}`;
+      airflowPill.textContent = `AIRFLOW ${hud.airflowPercent}%`;
+      airflowPill.classList.toggle("flow-active", hud.airflowActive);
       stormPill.classList.toggle("hidden", !hud.stormActive && !hud.gustWarning);
       if (hud.stormActive) {
         stormPill.textContent = "GUST ACTIVE";

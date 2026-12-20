@@ -622,6 +622,16 @@
       ctx.textAlign = "left";
       ctx.fillStyle = "#eaf6ff";
       ctx.fillText(`${Math.round(assembly.pressure)}%`, bx + barW + 3, by + 6);
+      const flowY = by + 9;
+      ctx.fillStyle = "rgba(6, 14, 28, 0.85)";
+      ctx.fillRect(bx - 1, flowY - 1, barW + 2, 4);
+      const flowRatio = Math.max(0, Math.min(1, assembly.flowPressure / 100));
+      ctx.fillStyle = "#5cf2a7";
+      ctx.fillRect(bx, flowY, barW * flowRatio, 2);
+      ctx.strokeStyle = "rgba(190, 238, 255, 0.4)";
+      ctx.strokeRect(bx - 1, flowY - 1, barW + 2, 4);
+      ctx.fillStyle = "#baf8ff";
+      ctx.fillText(`${Math.round(assembly.flowPressure)}%`, bx + barW + 3, flowY + 3);
 
       const stateColor = {
         IDLE: "#b9d1e8",
