@@ -181,6 +181,86 @@ body {
   background: #060b18;
 }
 
+.hearth-panel {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: min(230px, calc(100% - 24px));
+  padding: 9px 11px;
+  background: rgba(8, 19, 38, 0.9);
+  border: 1px solid rgba(255, 179, 71, 0.42);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.hearth-panel-header,
+.hearth-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hearth-panel-header {
+  margin-bottom: 6px;
+  color: #ffd166;
+  font-size: 11px;
+}
+
+.hearth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hearth-row-header {
+  margin-bottom: 3px;
+  font-size: 10px;
+}
+
+.hearth-name {
+  color: var(--text-main);
+}
+
+.hearth-state {
+  color: #93c5fd;
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hearth-state.active {
+  color: #ffd166;
+}
+
+.hearth-state.completed {
+  color: var(--success);
+}
+
+.hearth-meter {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hearth-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #60a5fa;
+  transition: width 0.15s linear;
+}
+
+.hearth-meter-fill.active {
+  background: linear-gradient(90deg, #ff8c42, #ffd166);
+}
+
+.hearth-meter-fill.completed {
+  background: var(--success);
+}
+
 #gameCanvas {
   width: 100%;
   height: 100%;
@@ -402,5 +482,9 @@ body {
   }
   .briefing-grid {
     grid-template-columns: 1fr;
+  }
+  .hearth-panel {
+    transform: scale(0.9);
+    transform-origin: bottom left;
   }
 }

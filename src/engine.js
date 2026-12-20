@@ -82,11 +82,18 @@
       };
 
       this.plates = def.plates.map((p) => ({ gx: p.gx, gy: p.gy, active: false }));
-      this.braziers = def.braziers.map((b) => ({
+      this.braziers = def.braziers.map((b, index) => ({
         gx: b.gx,
         gy: b.gy,
         meltRadius: b.meltRadius,
-        stoked: Boolean(b.stoked)
+        name: b.name || `Hearth ${index + 1}`,
+        required: b.required !== false,
+        temp: b.temp || (b.stoked ? 100 : 0),
+        stoked: Boolean(b.stoked),
+        completed: false,
+        maintenanceProgress: 0,
+        wasActivated: Boolean(b.stoked),
+        status: b.stoked ? "ACTIVE" : "COOLING"
       }));
       this.bellowsAssemblies = (def.bellowsAssemblies || []).map((a) => ({
         gx: a.gx,
@@ -252,14 +259,7 @@
 
         if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
           const br = this.braziers[assembly.linkedBrazier];
-          if (!br.stoked) {
-            br.stoked = true;
-            global.GlacierAudio.brazier();
-            const bx = br.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
-            const by = br.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
-            this.meltNearbyBarriers(bx, by, br.meltRadius);
-            this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 85, 16, "#ffbe55", 0.55);
-          }
+          this.heatBrazier(br, 18);
         }
       }
       return true;
@@ -336,14 +336,25 @@
         if (d <= range) {
           const angTo = Math.atan2(by - this.player.y, bx - this.player.x);
           if (Math.abs(angleDiff(angTo, aim)) <= coneHalf) {
-            if (!br.stoked) {
-              br.stoked = true;
-              global.GlacierAudio.brazier();
-              this.meltNearbyBarriers(bx, by, br.meltRadius);
-            }
+            this.heatBrazier(br, 28);
             this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 70, 14, "#ffbe55", 0.5);
           }
         }
+      }
+    }
+
+    heatBrazier(brazier, amount) {
+      const wasStoked = brazier.stoked;
+      brazier.temp = clamp(brazier.temp + amount, 0, 100);
+      brazier.wasActivated = true;
+      brazier.stoked = brazier.temp >= 25;
+
+      if (!wasStoked && brazier.stoked) {
+        const bx = brazier.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const by = brazier.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        global.GlacierAudio.brazier();
+        this.meltNearbyBarriers(bx, by, brazier.meltRadius);
+        this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 85, 16, "#ffbe55", 0.55);
       }
     }
 
@@ -717,6 +728,12 @@
           }
         }
       }
+      this.updateHearths(dt);
+      if (this.state !== "PLAYING") return;
+      const requiredHearths = this.braziers.filter((br) => br.required);
+      const completedHearths = requiredHearths.filter((br) => br.completed).length;
+      this.exitUnlocked = this.plates.every((plate) => plate.active) &&
+        completedHearths === requiredHearths.length;
 
       // Contextual tutorial triggers
       if (global.GlacierTutorial) {
@@ -767,6 +784,44 @@
       }
 
       this.emitHud();
+    }
+
+    updateHearths(dt) {
+      for (let index = 0; index < this.braziers.length; index += 1) {
+        const brazier = this.braziers[index];
+        const airflowActive = this.bellowsAssemblies.some(
+          (assembly) => assembly.linkedBrazier === index && assembly.airflowTimer > 0
+        );
+
+        if (airflowActive) {
+          this.heatBrazier(brazier, 42 * dt);
+        } else {
+          const coolingRate = 3.5 * (this.stormActive ? 1.4 : 1);
+          brazier.temp = Math.max(0, brazier.temp - coolingRate * dt);
+          brazier.stoked = brazier.temp >= 25;
+        }
+
+        if (!brazier.completed) {
+          if (airflowActive && brazier.temp >= 70) {
+            brazier.maintenanceProgress += dt;
+            if (brazier.maintenanceProgress >= 5) {
+              brazier.completed = true;
+            }
+          } else {
+            brazier.maintenanceProgress = Math.max(0, brazier.maintenanceProgress - dt * 0.5);
+          }
+        }
+
+        brazier.status = brazier.completed ? "COMPLETED" : airflowActive ? "ACTIVE" : "COOLING";
+
+        if (brazier.required && brazier.wasActivated && !brazier.completed && brazier.temp <= 0) {
+          this.triggerLose(
+            "Hearth Went Cold",
+            `${brazier.name} cooled completely before its temperature objective was secured.`
+          );
+          return;
+        }
+      }
     }
 
     moveCircleWithCollisions(entity, dt) {
@@ -827,6 +882,7 @@
     emitHud() {
       if (this.callbacks.onHud) {
         const activeCount = this.plates.filter((p) => p.active).length;
+        const requiredHearths = this.braziers.filter((br) => br.required);
         this.callbacks.onHud({
           sectorName: this.levelDef.name,
           hint: this.levelDef.hint,
@@ -834,6 +890,16 @@
           pressure: Math.round(this.player.pressure),
           platesActive: activeCount,
           platesTotal: this.plates.length,
+          hearths: this.braziers.map((br) => ({
+            name: br.name,
+            temperature: Math.round(br.temp),
+            status: br.status,
+            completed: br.completed,
+            required: br.required,
+            progress: br.maintenanceProgress
+          })),
+          hearthsComplete: requiredHearths.filter((br) => br.completed).length,
+          hearthsRequired: requiredHearths.length,
           exitUnlocked: this.exitUnlocked,
           stormActive: this.stormActive,
           gustWarning: this.gustWarning,

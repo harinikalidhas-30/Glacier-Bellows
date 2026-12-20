@@ -11,7 +11,7 @@
   <div class="app-shell">
     <header class="hud-bar">
       <div class="hud-brand">
-        <span class="brand-badge">PHASE 1</span>
+        <span class="brand-badge">PHASE 7</span>
         <div>
           <h1 class="brand-title">GLACIER BELLOWS</h1>
           <p id="sectorLabel" class="sector-label">Sector 1: Frostbite Ridge</p>
@@ -53,6 +53,14 @@
     <main class="stage-wrapper">
       <canvas id="gameCanvas" width="960" height="576"></canvas>
 
+      <aside id="hearthPanel" class="hearth-panel" aria-live="polite" aria-label="Forge Hearth Objectives">
+        <div class="hearth-panel-header">
+          <strong>Forge Hearths</strong>
+          <span id="hearthCount">0/0</span>
+        </div>
+        <div id="hearthList" class="hearth-list"></div>
+      </aside>
+
       <!-- Non-intrusive Contextual Tutorial Banner (docked in top horizon) -->
       <aside id="tutorialBanner" class="tutorial-banner hidden" aria-live="polite">
         <span class="tutorial-badge">TUTORIAL</span>
@@ -71,7 +79,7 @@
           <p class="lead">
             Stranded on a frozen exoplanet ridge, wield your pressurized <strong>Cryo-Thermal Bellows</strong>
             to slide glacier blocks, stoke thermal braziers, repel cryo-wisps, and reach the Orbital Extraction Pod
-            before hypothermia sets in.
+            before hypothermia sets in. Keep each linked forge hearth above its maintenance temperature to power the route.
           </p>
 
           <div class="briefing-grid">
@@ -88,10 +96,11 @@
               </ul>
             </div>
             <div class="briefing-box">
-              <h3>Two-Level Campaign</h3>
+              <h3>Hearth Maintenance</h3>
               <ul>
-                <li><strong>Level 1 — Frostbite Ridge:</strong> Master bellows gusts, rune plates &amp; ice-barrier melting.</li>
-                <li><strong>Level 2 — Starfall Crevasse:</strong> Survive cosmic storms, cracked ice &amp; patrolling cryo-wisps.</li>
+                <li>Press <strong>E</strong> near a linked bellows to build pressure and start airflow. Repeat to keep the forge temperature rising.</li>
+                <li>Hearths cool without airflow. Hold each required hearth at <strong>70°</strong> for five seconds to complete its objective.</li>
+                <li>Complete every hearth and Rune Plate to unlock the pod. A fully frozen active hearth ends the sector; restart with <strong>R</strong>.</li>
               </ul>
             </div>
           </div>

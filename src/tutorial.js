@@ -20,7 +20,7 @@
     airflow: {
       id: "airflow",
       title: "Airflow Activates Mechanisms",
-      text: "Full air pressure generates Airflow! It stokes Frozen Forges to melt Ice Barriers and pushes aligned Glacier Blocks."
+      text: "Full air pressure sends airflow into the linked Hearth, raising its temperature. Keep airflow active until the Hearth objective is complete."
     },
     crevasse: {
       id: "crevasse",

@@ -2,7 +2,7 @@
 
 A 2D space-themed puzzle and survival game set in alpine icefields.
 
-## Phase 1 Scope
+## Phase 7 Scope
 - **Core Concept & Design**: Defined in [docs/CONCEPT.md](docs/CONCEPT.md).
 - **Two Playable Levels**:
   1. **Level 1 — Frostbite Ridge**: Bellows mastery, ice-block sliding, rune switches, and thermal brazier melting.
@@ -10,6 +10,8 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Core Bellows Mechanics**:
   - **Exhale (`Left Click` / `Space`)**: Directional air gust to push Glacier Blocks, stoke Thermal Braziers, knock back Cryo-Wisps, and recoil-glide on ice.
   - **Inhale (`Right Click` / `E` / `Shift`)**: Vacuum pull to refill Bellows Pressure, pull Glacier Blocks & Ember Shards, and brake on ice.
+- **Forge Hearths**: Linked hearths heat while their bellows airflow is active and cool without airflow. Maintain each required hearth at 70° for five seconds to complete its objective; letting an activated hearth freeze causes a sector failure.
+- **Multi-Objective Extraction**: Complete every required hearth and place every Glacier Block on its Rune Plate before entering the Orbital Extraction Pod.
 
 ## Controls
 - **Move**: `W A S D` or `Arrow Keys`
@@ -18,6 +20,7 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Inhale (Pull / Refill)**: `Right Click` or `E` / `Shift`
 - **Restart Level**: `R`
 - **Pause**: `P` or `Esc`
+- **Operate a nearby bellows**: `E` (repeat to sustain airflow and maintain its linked hearth)
 
 ## How to Run
 1. **Quickest (Direct Browser)**: Open `index.html` in any modern web browser (Chrome, Edge, Firefox).
@@ -43,6 +46,6 @@ T258 2D games/
     ├── audio.js        # Web Audio API procedural sound effects
     ├── assets.js       # Procedural 2D sprites, tiles & aurora backdrop
     ├── levels.js       # Level 1 (Frostbite Ridge) & Level 2 (Starfall Crevasse)
-    ├── engine.js       # Core physics, bellows mechanics, survival & win/lose logic
+    ├── engine.js       # Core physics, bellows and hearth temperature, survival & win/lose logic
     └── main.js         # Game bootstrap, input handling & HUD synchronization
 ```

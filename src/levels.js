@@ -22,7 +22,7 @@
       id: 1,
       name: "Sector 1: Frostbite Ridge",
       subtitle: "Puzzle & Bellows Mastery",
-      hint: "Exhale (Left Click / Space) pushes Glacier Blocks onto Rune Plates and stokes Braziers to melt Frozen Barriers.",
+      hint: "Operate each linked bellows with E and keep its Hearth hot; then place blocks on the Rune Plates to unlock the pod.",
       hasStorm: true,
       gustCycle: 16,
       gustDuration: 3,
@@ -50,8 +50,8 @@
         { gx: 15, gy: 4 }
       ],
       braziers: [
-        { gx: 6, gy: 4, meltRadius: 155, stoked: false },
-        { gx: 13, gy: 6, meltRadius: 140, stoked: false }
+        { gx: 6, gy: 4, meltRadius: 155, name: "Ridge Hearth", required: true, stoked: false },
+        { gx: 13, gy: 6, meltRadius: 140, name: "Relay Hearth", required: true, stoked: false }
       ],
       bellowsAssemblies: [
         { gx: 5, gy: 4, dir: { x: 1, y: 0 }, linkedBrazier: 0 },
@@ -72,7 +72,7 @@
       id: 2,
       name: "Sector 2: Starfall Crevasse",
       subtitle: "Survival & Storm Gauntlet",
-      hint: "Cross Cracked Ice quickly! Blast Cryo-Wisps away with Exhale, activate both Plates, and stoke the central Brazier.",
+      hint: "Cross Cracked Ice quickly, repel Cryo-Wisps, maintain both linked Hearths, and activate the Rune Plates.",
       hasStorm: true,
       gustCycle: 11,
       gustDuration: 4,
@@ -100,8 +100,8 @@
         { gx: 15, gy: 9 }
       ],
       braziers: [
-        { gx: 3, gy: 5, meltRadius: 135, stoked: false },
-        { gx: 14, gy: 6, meltRadius: 165, stoked: false }
+        { gx: 3, gy: 5, meltRadius: 135, name: "Crevasse Hearth", required: true, stoked: false },
+        { gx: 14, gy: 6, meltRadius: 165, name: "Starfall Hearth", required: true, stoked: false }
       ],
       bellowsAssemblies: [
         { gx: 2, gy: 5, dir: { x: 1, y: 0 }, linkedBrazier: 0 },

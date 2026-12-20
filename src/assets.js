@@ -474,6 +474,36 @@
       ctx.beginPath();
       ctx.arc(cx + 2, cy + 1, flameSize, 0, Math.PI * 2);
       ctx.fill();
+
+      // Hearth Temperature Indicator Bar & Status Label
+      const temp = typeof brazier.temp === "number" ? brazier.temp : (brazier.stoked ? 100 : 45);
+      const status = brazier.status || (brazier.completed ? "COMPLETED" : brazier.stoked ? "ACTIVE" : "COOLING");
+      const barW = 34;
+      const barH = 5;
+      const bx = cx - barW / 2;
+      const by = cy - 22;
+
+      ctx.fillStyle = "rgba(6, 14, 28, 0.88)";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+      const ratio = Math.max(0, Math.min(1, temp / 100));
+      ctx.fillStyle =
+        status === "COMPLETED" ? "#5cf2a7" :
+        status === "ACTIVE" ? "#ffb347" :
+        temp < 22 ? "#ff5c7c" : "#60a5fa";
+      ctx.fillRect(bx, by, barW * ratio, barH);
+      ctx.strokeStyle = "rgba(210, 240, 255, 0.6)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle =
+        status === "COMPLETED" ? "#9effd8" :
+        status === "ACTIVE" ? "#ffd166" :
+        temp < 22 && Math.floor(time * 6) % 2 === 0 ? "#ff7b93" : "#b8e1ff";
+      const label = status === "COMPLETED" ? "DONE ✓" : `${Math.round(temp)}° ${status}`;
+      ctx.fillText(label, cx, by - 4);
       ctx.restore();
     }
 

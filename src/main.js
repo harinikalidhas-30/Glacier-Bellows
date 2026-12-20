@@ -9,6 +9,8 @@
   const pressureBar = document.getElementById("pressureBar");
   const objectivePill = document.getElementById("objectivePill");
   const stormPill = document.getElementById("stormPill");
+  const hearthCount = document.getElementById("hearthCount");
+  const hearthList = document.getElementById("hearthList");
   const hintText = document.getElementById("hintText");
   const tutorialBanner = document.getElementById("tutorialBanner");
   const tutorialTitle = document.getElementById("tutorialTitle");
@@ -27,6 +29,50 @@
   const loseReason = document.getElementById("loseReason");
   const victoryStats = document.getElementById("victoryStats");
 
+  function syncHearthHud(hearths, completed, required) {
+    hearthCount.textContent = `${completed}/${required}`;
+
+    while (hearthList.children.length < hearths.length) {
+      const row = document.createElement("div");
+      row.className = "hearth-row";
+
+      const heading = document.createElement("div");
+      heading.className = "hearth-row-header";
+      const name = document.createElement("span");
+      name.className = "hearth-name";
+      const status = document.createElement("span");
+      status.className = "hearth-state";
+      heading.append(name, status);
+
+      const meter = document.createElement("div");
+      meter.className = "hearth-meter";
+      const fill = document.createElement("div");
+      fill.className = "hearth-meter-fill";
+      meter.append(fill);
+      row.append(heading, meter);
+      hearthList.append(row);
+    }
+
+    hearths.forEach((hearth, index) => {
+      const row = hearthList.children[index];
+      row.querySelector(".hearth-name").textContent = hearth.name;
+      const status = row.querySelector(".hearth-state");
+      const progress = Math.min(5, Math.floor(hearth.progress));
+      status.textContent = hearth.status === "COMPLETED"
+        ? "COMPLETED"
+        : `${hearth.status} · ${progress}/5s`;
+      status.className = `hearth-state ${hearth.status.toLowerCase()}`;
+      const fill = row.querySelector(".hearth-meter-fill");
+      fill.style.width = `${hearth.temperature}%`;
+      fill.setAttribute("aria-label", `${hearth.temperature} degrees`);
+      fill.className = `hearth-meter-fill ${hearth.status.toLowerCase()}`;
+    });
+
+    while (hearthList.children.length > hearths.length) {
+      hearthList.lastElementChild.remove();
+    }
+  }
+
   function showOnlyOverlay(target) {
     [titleOverlay, pauseOverlay, levelClearOverlay, gameOverOverlay, victoryOverlay].forEach((el) => {
       el.classList.toggle("hidden", el !== target);
@@ -41,9 +87,10 @@
       warmthBar.style.width = `${hud.warmth}%`;
       pressureValue.textContent = `${hud.pressure}%`;
       pressureBar.style.width = `${hud.pressure}%`;
+      syncHearthHud(hud.hearths, hud.hearthsComplete, hud.hearthsRequired);
       objectivePill.textContent = hud.exitUnlocked
         ? "Pod Unlocked!"
-        : `Plates: ${hud.platesActive}/${hud.platesTotal}`;
+        : `Plates: ${hud.platesActive}/${hud.platesTotal} · Hearths: ${hud.hearthsComplete}/${hud.hearthsRequired}`;
       stormPill.classList.toggle("hidden", !hud.stormActive && !hud.gustWarning);
       if (hud.stormActive) {
         stormPill.textContent = "GUST ACTIVE";

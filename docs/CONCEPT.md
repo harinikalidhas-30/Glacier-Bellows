@@ -65,3 +65,9 @@ The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-s
 - **Abyssal Fall**: Stepping into an open Crevasse or remaining on Cracked Ice after it shatters.
 - **Cryo-Wisp Drain**: Repeated contact with Cryo-Wisps depleting Suit Warmth to `0%`.
 - *Recovery*: On any lose condition, the player can immediately restart the current level (`R` or click **Retry Sector**).
+
+## 7. Forge Hearth Temperature & Maintenance
+- Each sector contains multiple linked forge hearths, each with its own 0–100° temperature indicator and objective status.
+- Operating a nearby Bellows Assembly with `E` starts airflow into its linked hearth. Sustained airflow raises temperature; without airflow, hearths cool (faster during a storm).
+- Maintain each required hearth at 70° for five seconds to complete its objective. The HUD shows each hearth as **ACTIVE**, **COOLING**, or **COMPLETED**.
+- The extraction pod requires every Rune Plate and every required hearth objective. If an activated, incomplete hearth cools to 0°, the sector fails; restart the sector or retry from the failure screen.
