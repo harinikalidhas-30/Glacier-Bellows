@@ -81,6 +81,22 @@
       this.playTone(overcharged ? 180 : 140, 0.16, "triangle", overcharged ? 0.14 : 0.08, 65);
     }
 
+    bellowsPump(pressureRatio) {
+      const ratio = Math.max(0, Math.min(1, pressureRatio));
+      this.playNoise(0.1, 520 + ratio * 360, 0.07);
+      this.playTone(180 + ratio * 100, 0.13, "triangle", 0.08, 300 + ratio * 180);
+    }
+
+    bellowsActivate() {
+      this.playNoise(0.24, 680, 0.12);
+      this.playTone(294, 0.3, "triangle", 0.13, 587);
+    }
+
+    bridgeInflate() {
+      this.playNoise(0.38, 420, 0.1);
+      this.playTone(196, 0.42, "sine", 0.1, 392);
+    }
+
     inhale() {
       const now = performance.now();
       if (now - this.lastInhaleAt < 140) return;

@@ -516,7 +516,7 @@
       ctx.save();
 
       // Activation / proximity halo
-      if (assembly.activated) {
+      if (assembly.state === "ACTIVATED") {
         const pulse = 20 + Math.sin(time * 6) * 2.5;
         ctx.strokeStyle = "rgba(92, 242, 167, 0.55)";
         ctx.lineWidth = 2;
@@ -540,6 +540,10 @@
       ctx.moveTo(cx, cy + 4);
       ctx.lineTo(cx + dx * 28, cy + 4 + dy * 28);
       ctx.stroke();
+      ctx.fillStyle = assembly.airflowTimer > 0 ? "#a8f5ff" : "#7fa7cd";
+      ctx.beginPath();
+      ctx.arc(cx + dx * 28, cy + 4 + dy * 28, 4, 0, Math.PI * 2);
+      ctx.fill();
 
       // Active airflow stream lines
       if (assembly.airflowTimer > 0) {
@@ -569,9 +573,11 @@
       const bladderW = 11 * (1 + assembly.compressAnim * 0.16);
       const bladderH = 10 * idleBreath * squash;
 
+      const state = assembly.state || "IDLE";
+      const airflowActive = state === "ACTIVATED";
       const bladderGrad = ctx.createRadialGradient(cx, cy - 2, 2, cx, cy - 2, 13);
-      bladderGrad.addColorStop(0, assembly.activated ? "#9effd8" : "#9ceeff");
-      bladderGrad.addColorStop(1, assembly.activated ? "#2ec486" : "#3a89b8");
+      bladderGrad.addColorStop(0, airflowActive ? "#9effd8" : "#9ceeff");
+      bladderGrad.addColorStop(1, airflowActive ? "#2ec486" : "#3a89b8");
       ctx.fillStyle = bladderGrad;
       ctx.beginPath();
       ctx.ellipse(cx, cy + 1, bladderW, Math.max(4, bladderH), 0, 0, Math.PI * 2);
@@ -598,20 +604,102 @@
       ctx.fillStyle = "rgba(6, 14, 28, 0.85)";
       ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
       const ratio = Math.max(0, Math.min(1, assembly.pressure / 100));
-      ctx.fillStyle = assembly.activated ? "#5cf2a7" : ratio > 0.65 ? "#5ce1e6" : "#38bdf8";
+      ctx.fillStyle = airflowActive ? "#5cf2a7" : ratio > 0.65 ? "#5ce1e6" : "#38bdf8";
       ctx.fillRect(bx, by, barW * ratio, barH);
       ctx.strokeStyle = "rgba(190, 238, 255, 0.55)";
       ctx.lineWidth = 1;
       ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
 
-      // Interactive prompt when player is nearby
+      const stateColor = {
+        IDLE: "#b9d1e8",
+        COMPRESSING: "#5ce1e6",
+        EXPANDING: "#a8f5ff",
+        ACTIVATED: "#5cf2a7"
+      }[state] || "#b9d1e8";
+      ctx.font = "bold 8px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = stateColor;
+      ctx.fillText(state, cx, cy + 23);
+
       if (isNear) {
         ctx.font = "bold 10px Segoe UI, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = assembly.activated ? "#9effd8" : "#eaf6ff";
-        ctx.fillText(assembly.activated ? "[E] Pump Airflow" : "[E] Pump Bellows", cx, cy - 24);
+        ctx.fillStyle = stateColor;
+        ctx.fillText("[E] Pump Bellows", cx, cy - 24);
       }
 
+      ctx.restore();
+    }
+
+    drawInflatableBridge(ctx, bridge, time) {
+      const amount = Math.max(0, Math.min(1, bridge.inflateProgress));
+      const connectionX = bridge.connection.gx * TILE_SIZE + TILE_SIZE / 2;
+      const connectionY = bridge.connection.gy * TILE_SIZE + TILE_SIZE / 2;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = bridge.airflowActive ? "#8cf0ff" : "rgba(102, 153, 194, 0.65)";
+      ctx.lineWidth = bridge.airflowActive ? 5 : 3;
+      if (!bridge.active) ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(bridge.sourceX, bridge.sourceY);
+      ctx.lineTo(connectionX, connectionY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = bridge.active ? "#a8f5ff" : "#7fa7cd";
+      ctx.beginPath();
+      ctx.arc(connectionX, connectionY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (bridge.airflowActive) {
+        for (let i = 0; i < 4; i += 1) {
+          const progress = ((time * 0.9 + i * 0.25) % 1);
+          const x = bridge.sourceX + (connectionX - bridge.sourceX) * progress;
+          const y = bridge.sourceY + (connectionY - bridge.sourceY) * progress;
+          ctx.globalAlpha = 1 - progress * 0.45;
+          ctx.fillStyle = "#d9fbff";
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      for (const cell of bridge.cells) {
+        const x = cell.gx * TILE_SIZE;
+        const y = cell.gy * TILE_SIZE;
+        const height = 8 + amount * 20;
+        const top = y + TILE_SIZE - 10 - height;
+
+        if (bridge.active) {
+          ctx.fillStyle = `rgba(92, 225, 230, ${0.12 + amount * 0.2})`;
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.fillStyle = "#263f5e";
+          ctx.fillRect(x + 5, top + height - 2, TILE_SIZE - 10, 5);
+          const surface = ctx.createLinearGradient(x, top, x, top + height);
+          surface.addColorStop(0, "#c8f7ff");
+          surface.addColorStop(1, "#4eb8d7");
+          ctx.fillStyle = surface;
+          ctx.fillRect(x + 5, top, TILE_SIZE - 10, height);
+          ctx.strokeStyle = "#e7fcff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 5.5, top + 0.5, TILE_SIZE - 11, height - 1);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.fillRect(x + 10, top + 4, TILE_SIZE - 20, 2);
+        } else {
+          ctx.strokeStyle = "rgba(140, 211, 240, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(x + 4, y + 7, TILE_SIZE - 8, TILE_SIZE - 14);
+          ctx.setLineDash([]);
+        }
+      }
+
+      ctx.font = "bold 8px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = bridge.active ? "#baf8ff" : "#9bb8d1";
+      ctx.fillText(bridge.active ? "INFLATED BRIDGE" : "BRIDGE OFFLINE", connectionX, connectionY - 18);
       ctx.restore();
     }
 

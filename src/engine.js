@@ -100,11 +100,27 @@
         gy: a.gy,
         dir: a.dir || { x: 1, y: 0 },
         linkedBrazier: a.linkedBrazier,
+        linkedBridge: a.linkedBridge,
         pressure: 0,
         compressAnim: 0,
         airflowTimer: 0,
-        activated: false
+        activated: false,
+        state: "IDLE"
       }));
+      this.bridges = (def.bridges || []).map((bridge) => {
+        const source = this.bellowsAssemblies[bridge.assemblyIndex];
+        return {
+          name: bridge.name,
+          cells: bridge.cells.map((cell) => ({ gx: cell.gx, gy: cell.gy })),
+          connection: { gx: bridge.connection.gx, gy: bridge.connection.gy },
+          assemblyIndex: bridge.assemblyIndex,
+          sourceX: source.gx * ts + ts / 2,
+          sourceY: source.gy * ts + ts / 2,
+          active: false,
+          inflateProgress: 0,
+          airflowActive: false
+        };
+      });
       this.blocks = def.blocks.map((b) => ({
         x: b.gx * ts + ts / 2,
         y: b.gy * ts + ts / 2,
@@ -170,6 +186,11 @@
       const gx = Math.floor(px / global.TILE_SIZE);
       const gy = Math.floor(py / global.TILE_SIZE);
       if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return "WALL";
+      if (this.bridges && this.bridges.some((bridge) =>
+        bridge.active && bridge.cells.some((cell) => cell.gx === gx && cell.gy === gy)
+      )) {
+        return "FLOOR";
+      }
       return this.grid[gy][gx];
     }
 
@@ -239,9 +260,9 @@
       if (!assembly) return false;
 
       // Compress the air bladder and build air pressure
-      assembly.compressAnim = 1.0;
+      assembly.state = "COMPRESSING";
       assembly.pressure = Math.min(100, assembly.pressure + 36);
-      global.GlacierAudio.exhale(assembly.pressure >= 100);
+      global.GlacierAudio.bellowsPump(assembly.pressure / 100);
 
       const ax = assembly.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
       const ay = assembly.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
@@ -250,8 +271,12 @@
 
       // Full compression generates sustained airflow and activates connected mechanisms
       if (assembly.pressure >= 100) {
+        const airflowWasActive = assembly.airflowTimer > 0;
         assembly.activated = true;
         assembly.airflowTimer = 2.6;
+        if (!airflowWasActive) {
+          global.GlacierAudio.bellowsActivate();
+        }
         if (global.GlacierTutorial) {
           global.GlacierTutorial.trigger("airflow", 9);
         }
@@ -260,6 +285,16 @@
         if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
           const br = this.braziers[assembly.linkedBrazier];
           this.heatBrazier(br, 18);
+        }
+        if (typeof assembly.linkedBridge === "number" && this.bridges[assembly.linkedBridge]) {
+          const bridge = this.bridges[assembly.linkedBridge];
+          if (!bridge.active) {
+            bridge.active = true;
+            global.GlacierAudio.bridgeInflate();
+            const bx = bridge.connection.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+            const by = bridge.connection.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+            this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 110, 22, "#8cf0ff", 0.65);
+          }
         }
       }
       return true;
@@ -708,8 +743,21 @@
 
       // Update Bellows Assemblies (bladder recovery, pressure & airflow)
       for (const a of this.bellowsAssemblies) {
-        a.compressAnim = Math.max(0, a.compressAnim - dt * 4.5);
         a.airflowTimer = Math.max(0, a.airflowTimer - dt);
+        if (a.state === "COMPRESSING") {
+          a.compressAnim = 1 - (1 - a.compressAnim) * Math.exp(-dt * 13);
+          if (a.compressAnim >= 0.9) {
+            a.state = "EXPANDING";
+          }
+        } else if (a.state === "EXPANDING") {
+          a.compressAnim *= Math.exp(-dt * 10);
+          if (a.compressAnim <= 0.07) {
+            a.compressAnim = 0;
+            a.state = a.airflowTimer > 0 ? "ACTIVATED" : "IDLE";
+          }
+        } else if (a.state === "ACTIVATED" && a.airflowTimer <= 0) {
+          a.state = "IDLE";
+        }
         if (!a.activated) {
           a.pressure = Math.max(0, a.pressure - 6 * dt);
         }
@@ -727,6 +775,15 @@
             }
           }
         }
+      }
+      for (const bridge of this.bridges) {
+        const assembly = this.bellowsAssemblies[bridge.assemblyIndex];
+        bridge.airflowActive = assembly.airflowTimer > 0;
+        bridge.inflateProgress = clamp(
+          bridge.inflateProgress + (bridge.active ? 1 : -1) * dt * 4,
+          0,
+          1
+        );
       }
       this.updateHearths(dt);
       if (this.state !== "PLAYING") return;
@@ -933,6 +990,8 @@
           art.drawTile(ctx, this.grid[gy][gx], gx, gy, this.time, this.crackedTimers, this.grid);
         }
       }
+
+      for (const bridge of this.bridges) art.drawInflatableBridge(ctx, bridge, this.time);
 
       // Draw plates, braziers, bellows assemblies, exit
       for (const p of this.plates) art.drawPlate(ctx, p, this.time);

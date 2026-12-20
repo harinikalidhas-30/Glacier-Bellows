@@ -104,8 +104,19 @@
         { gx: 14, gy: 6, meltRadius: 165, name: "Starfall Hearth", required: true, stoked: false }
       ],
       bellowsAssemblies: [
-        { gx: 2, gy: 5, dir: { x: 1, y: 0 }, linkedBrazier: 0 },
+        { gx: 2, gy: 5, dir: { x: 1, y: 0 }, linkedBrazier: 0, linkedBridge: 0 },
         { gx: 13, gy: 6, dir: { x: 1, y: 0 }, linkedBrazier: 1 }
+      ],
+      bridges: [
+        {
+          name: "Starfall Crevasse Span",
+          assemblyIndex: 0,
+          cells: [
+            { gx: 4, gy: 6 },
+            { gx: 5, gy: 6 }
+          ],
+          connection: { gx: 4, gy: 6 }
+        }
       ],
       blocks: [
         { gx: 10, gy: 3 },

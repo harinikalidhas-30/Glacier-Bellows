@@ -15,12 +15,12 @@
     bellows: {
       id: "bellows",
       title: "Operate Bellows & Air Compression",
-      text: "Approach a Bellows Assembly and press E repeatedly to compress its air bladder and fill the pressure gauge."
+      text: "Press E near an assembly to pump its bladder. Watch the pressure gauge and the Idle, Compressing, Expanding, and Activated state labels."
     },
     airflow: {
       id: "airflow",
       title: "Airflow Activates Mechanisms",
-      text: "Full air pressure sends airflow into the linked Hearth, raising its temperature. Keep airflow active until the Hearth objective is complete."
+      text: "Full pressure sends air through the linked Hearth or bridge. Keep airflow active to raise Hearth temperature and inflate the crevasse span."
     },
     crevasse: {
       id: "crevasse",

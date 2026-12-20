@@ -2,7 +2,7 @@
 
 A 2D space-themed puzzle and survival game set in alpine icefields.
 
-## Phase 7 Scope
+## Phase 8 Scope
 - **Core Concept & Design**: Defined in [docs/CONCEPT.md](docs/CONCEPT.md).
 - **Two Playable Levels**:
   1. **Level 1 — Frostbite Ridge**: Bellows mastery, ice-block sliding, rune switches, and thermal brazier melting.
@@ -12,6 +12,7 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
   - **Inhale (`Right Click` / `E` / `Shift`)**: Vacuum pull to refill Bellows Pressure, pull Glacier Blocks & Ember Shards, and brake on ice.
 - **Forge Hearths**: Linked hearths heat while their bellows airflow is active and cool without airflow. Maintain each required hearth at 70° for five seconds to complete its objective; letting an activated hearth freeze causes a sector failure.
 - **Multi-Objective Extraction**: Complete every required hearth and place every Glacier Block on its Rune Plate before entering the Orbital Extraction Pod.
+- **Inflatable Crevasse Bridge**: In Starfall Crevasse, fully pressurize the linked assembly to inflate the bridge across the eastern gap. Air bladders animate through compression and expansion, with state labels and airflow moving through the bridge connection.
 
 ## Controls
 - **Move**: `W A S D` or `Arrow Keys`
@@ -21,6 +22,7 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Restart Level**: `R`
 - **Pause**: `P` or `Esc`
 - **Operate a nearby bellows**: `E` (repeat to sustain airflow and maintain its linked hearth)
+- Bellows display **IDLE**, **COMPRESSING**, **EXPANDING**, and **ACTIVATED** states above their air bladder.
 
 ## How to Run
 1. **Quickest (Direct Browser)**: Open `index.html` in any modern web browser (Chrome, Edge, Firefox).

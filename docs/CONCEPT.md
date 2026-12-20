@@ -71,3 +71,9 @@ The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-s
 - Operating a nearby Bellows Assembly with `E` starts airflow into its linked hearth. Sustained airflow raises temperature; without airflow, hearths cool (faster during a storm).
 - Maintain each required hearth at 70° for five seconds to complete its objective. The HUD shows each hearth as **ACTIVE**, **COOLING**, or **COMPLETED**.
 - The extraction pod requires every Rune Plate and every required hearth objective. If an activated, incomplete hearth cools to 0°, the sector fails; restart the sector or retry from the failure screen.
+
+## 8. Crevasse-Bridge Bellows Assemblies
+- Bellows assemblies contain a pressure bladder, pressure gauge, frame, and airflow conduit with visible connection ports.
+- Press `E` near an assembly to animate its bladder through **COMPRESSING** and **EXPANDING**. Full pressure changes the assembly to **ACTIVATED**, sends airflow through the connected conduit, and drives linked mechanisms.
+- In Starfall Crevasse, the first assembly inflates a two-tile bridge across the marked crevasse span. The bridge remains deployed after inflation so the player can cross safely.
+- Pump, activation, and bridge-inflation sounds plus airflow particles and animated bridge surfaces provide feedback.
