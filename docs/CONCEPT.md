@@ -74,6 +74,10 @@ The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-s
 
 ## 8. Crevasse-Bridge Bellows Assemblies
 - Bellows assemblies contain a pressure bladder, pressure gauge, frame, and airflow conduit with visible connection ports.
-- Press `E` near an assembly to animate its bladder through **COMPRESSING** and **EXPANDING**. Full pressure changes the assembly to **ACTIVATED**, sends airflow through the connected conduit, and drives linked mechanisms.
-- In Starfall Crevasse, the first assembly inflates a two-tile bridge across the marked crevasse span. The bridge remains deployed after inflation so the player can cross safely.
+- Holding `E` near an assembly or click-and-holding its bladder animates it through **COMPRESSING**. Releasing expands the bladder; discharged pressure changes it to **ACTIVATED**, sends airflow through the conduit, and drives linked mechanisms.
+- In Starfall Crevasse, releasing with sufficient pressure inflates a two-tile bridge across the marked crevasse span. The bridge remains deployed after inflation so the player can cross safely.
 - Pump, activation, and bridge-inflation sounds plus airflow particles and animated bridge surfaces provide feedback.
+
+## 9. Interactive Bellows Controls
+- The pressure gauge updates continuously while the player holds the keyboard or mouse control. Releasing discharges stored pressure into the linked hearth and bridge.
+- A short press produces a small puff; sustained pumping builds a stronger, longer airflow. The existing exhale, inhale, block-pushing, hearth-maintenance, and bridge mechanics remain available.

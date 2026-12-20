@@ -39,6 +39,8 @@
       this.particles = [];
       this.crackedTimers = new Map();
       this.exhaleCooldown = 0;
+      this.bellowsPumpInput = null;
+      this.activeBellowsAssembly = null;
 
       this.loadLevel(0, false);
     }
@@ -54,6 +56,8 @@
       this.crackedTimers.clear();
       this.particles = [];
       this.exhaleCooldown = 0;
+      this.bellowsPumpInput = null;
+      this.activeBellowsAssembly = null;
 
       this.stormTimer = 0;
       this.stormActive = false;
@@ -105,7 +109,8 @@
         compressAnim: 0,
         airflowTimer: 0,
         activated: false,
-        state: "IDLE"
+        state: "IDLE",
+        releaseFlash: 0
       }));
       this.bridges = (def.bridges || []).map((bridge) => {
         const source = this.bellowsAssemblies[bridge.assemblyIndex];
@@ -175,6 +180,9 @@
 
     togglePause() {
       if (this.state === "PLAYING") {
+        if (this.bellowsPumpInput) {
+          this.releaseBellowsPump(this.bellowsPumpInput);
+        }
         this.state = "PAUSED";
       } else if (this.state === "PAUSED") {
         this.state = "PLAYING";
@@ -254,50 +262,90 @@
       return best;
     }
 
-    triggerBellowsInteract() {
-      if (this.state !== "PLAYING" || this.player.falling) return false;
+    beginBellowsPump(source = "keyboard", assembly = this.findNearestBellows(68)) {
+      if (this.state !== "PLAYING" || this.player.falling || !assembly || this.bellowsPumpInput) {
+        return false;
+      }
+
+      this.bellowsPumpInput = source;
+      this.activeBellowsAssembly = assembly;
+      assembly.pressure = Math.min(100, assembly.pressure + 18);
+      assembly.state = "COMPRESSING";
+      global.GlacierAudio.bellowsPump(assembly.pressure / 100);
+      return true;
+    }
+
+    beginBellowsPumpAt(px, py) {
       const assembly = this.findNearestBellows(68);
       if (!assembly) return false;
 
-      // Compress the air bladder and build air pressure
-      assembly.state = "COMPRESSING";
-      assembly.pressure = Math.min(100, assembly.pressure + 36);
-      global.GlacierAudio.bellowsPump(assembly.pressure / 100);
+      const ax = assembly.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+      const ay = assembly.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+      if (dist(px, py, ax, ay) > 27) return false;
+      return this.beginBellowsPump("mouse", assembly);
+    }
 
+    releaseBellowsPump(source) {
+      const assembly = this.activeBellowsAssembly;
+      if (!assembly || this.bellowsPumpInput !== source) return false;
+
+      this.activeBellowsAssembly = null;
+      this.bellowsPumpInput = null;
+      assembly.state = "EXPANDING";
+      assembly.releaseFlash = 0.35;
+
+      if (this.state !== "PLAYING") {
+        assembly.pressure = 0;
+        assembly.compressAnim = 0;
+        assembly.state = assembly.airflowTimer > 0 ? "ACTIVATED" : "IDLE";
+        return true;
+      }
+
+      const releasedPressure = assembly.pressure;
+      assembly.pressure = 0;
       const ax = assembly.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
       const ay = assembly.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
       const dirAngle = Math.atan2(assembly.dir.y, assembly.dir.x);
-      this.spawnParticles(ax + assembly.dir.x * 16, ay + assembly.dir.y * 16, dirAngle, 0.5, 190, 10, "#8cf0ff", 0.35);
+      this.spawnParticles(
+        ax + assembly.dir.x * 18,
+        ay + assembly.dir.y * 18,
+        dirAngle,
+        0.55,
+        220 + releasedPressure,
+        Math.max(4, Math.round(releasedPressure / 5)),
+        releasedPressure >= 60 ? "#a8f5ff" : "#6ad9ee",
+        0.4
+      );
 
-      // Full compression generates sustained airflow and activates connected mechanisms
-      if (assembly.pressure >= 100) {
-        const airflowWasActive = assembly.airflowTimer > 0;
-        assembly.activated = true;
-        assembly.airflowTimer = 2.6;
-        if (!airflowWasActive) {
-          global.GlacierAudio.bellowsActivate();
-        }
-        if (global.GlacierTutorial) {
-          global.GlacierTutorial.trigger("airflow", 9);
-        }
-        this.spawnParticles(ax + assembly.dir.x * 20, ay + assembly.dir.y * 20, dirAngle, 0.35, 260, 18, "#5cf2a7", 0.48);
+      if (releasedPressure < 18) return true;
 
-        if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
-          const br = this.braziers[assembly.linkedBrazier];
-          this.heatBrazier(br, 18);
-        }
-        if (typeof assembly.linkedBridge === "number" && this.bridges[assembly.linkedBridge]) {
-          const bridge = this.bridges[assembly.linkedBridge];
-          if (!bridge.active) {
-            bridge.active = true;
-            global.GlacierAudio.bridgeInflate();
-            const bx = bridge.connection.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
-            const by = bridge.connection.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
-            this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 110, 22, "#8cf0ff", 0.65);
-          }
-        }
+      assembly.activated = true;
+      assembly.airflowTimer = Math.max(
+        assembly.airflowTimer,
+        0.45 + (releasedPressure / 100) * 2.15
+      );
+      global.GlacierAudio.bellowsActivate();
+      if (global.GlacierTutorial) {
+        global.GlacierTutorial.trigger("airflow", 9);
+      }
+
+      if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
+        this.heatBrazier(this.braziers[assembly.linkedBrazier], releasedPressure * 0.18);
+      }
+
+      const bridge = this.bridges[assembly.linkedBridge];
+      if (releasedPressure >= 60 && bridge && !bridge.active) {
+        bridge.active = true;
+        global.GlacierAudio.bridgeInflate();
+        const bx = bridge.connection.gx * global.TILE_SIZE + global.TILE_SIZE / 2;
+        const by = bridge.connection.gy * global.TILE_SIZE + global.TILE_SIZE / 2;
+        this.spawnParticles(bx, by, -Math.PI / 2, Math.PI * 2, 110, 22, "#8cf0ff", 0.65);
       }
       return true;
+    }
+
+    triggerBellowsInteract() {
+      return this.beginBellowsPump("keyboard");
     }
 
     triggerJump() {
@@ -415,7 +463,7 @@
     updateInhale(dt) {
       const inhaling =
         this.mouse.rightDown ||
-        this.keys.has("KeyE") ||
+        (this.keys.has("KeyE") && this.bellowsPumpInput !== "keyboard") ||
         this.keys.has("ShiftLeft") ||
         this.keys.has("ShiftRight");
 
@@ -744,11 +792,13 @@
       // Update Bellows Assemblies (bladder recovery, pressure & airflow)
       for (const a of this.bellowsAssemblies) {
         a.airflowTimer = Math.max(0, a.airflowTimer - dt);
-        if (a.state === "COMPRESSING") {
-          a.compressAnim = 1 - (1 - a.compressAnim) * Math.exp(-dt * 13);
-          if (a.compressAnim >= 0.9) {
-            a.state = "EXPANDING";
-          }
+        a.releaseFlash = Math.max(0, a.releaseFlash - dt);
+
+        if (this.activeBellowsAssembly === a && this.bellowsPumpInput) {
+          a.pressure = Math.min(100, a.pressure + 65 * dt);
+          a.state = "COMPRESSING";
+          const compression = a.pressure / 100;
+          a.compressAnim += (compression - a.compressAnim) * (1 - Math.exp(-dt * 18));
         } else if (a.state === "EXPANDING") {
           a.compressAnim *= Math.exp(-dt * 10);
           if (a.compressAnim <= 0.07) {

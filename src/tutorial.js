@@ -15,7 +15,7 @@
     bellows: {
       id: "bellows",
       title: "Operate Bellows & Air Compression",
-      text: "Press E near an assembly to pump its bladder. Watch the pressure gauge and the Idle, Compressing, Expanding, and Activated state labels."
+      text: "Hold E or click and hold the nearby bladder to build pressure; release to discharge. Watch the live pressure gauge and state labels."
     },
     airflow: {
       id: "airflow",

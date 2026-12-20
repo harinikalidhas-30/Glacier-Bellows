@@ -202,7 +202,7 @@
       e.preventDefault();
       engine.triggerJump();
     } else if (e.code === "KeyE" && !e.repeat) {
-      engine.triggerBellowsInteract();
+      engine.beginBellowsPump("keyboard");
     } else if (e.code === "KeyF") {
       engine.triggerExhale();
     } else if (e.code === "KeyR" && engine.state !== "TITLE") {
@@ -225,6 +225,9 @@
 
   window.addEventListener("keyup", (e) => {
     engine.keys.delete(e.code);
+    if (e.code === "KeyE") {
+      engine.releaseBellowsPump("keyboard");
+    }
   });
 
   // Mouse aim & bellows input
@@ -241,14 +244,26 @@
     updateMousePos(e);
     if (e.button === 0) {
       engine.mouse.leftDown = true;
-      engine.triggerExhale();
+      if (!engine.beginBellowsPumpAt(engine.mouse.x, engine.mouse.y)) {
+        engine.triggerExhale();
+      }
     } else if (e.button === 2) {
       engine.mouse.rightDown = true;
     }
   });
   window.addEventListener("mouseup", (e) => {
-    if (e.button === 0) engine.mouse.leftDown = false;
+    if (e.button === 0) {
+      engine.mouse.leftDown = false;
+      engine.releaseBellowsPump("mouse");
+    }
     if (e.button === 2) engine.mouse.rightDown = false;
+  });
+  window.addEventListener("blur", () => {
+    engine.releaseBellowsPump("keyboard");
+    engine.releaseBellowsPump("mouse");
+    engine.keys.clear();
+    engine.mouse.leftDown = false;
+    engine.mouse.rightDown = false;
   });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 

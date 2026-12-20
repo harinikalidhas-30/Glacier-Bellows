@@ -532,6 +532,15 @@
         ctx.stroke();
         ctx.setLineDash([]);
       }
+      if (assembly.releaseFlash > 0) {
+        ctx.globalAlpha = Math.min(1, assembly.releaseFlash / 0.35);
+        ctx.strokeStyle = "#baf8ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 15 + (0.35 - assembly.releaseFlash) * 40, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       // Conduit pipe connecting to forge/mechanism
       ctx.strokeStyle = assembly.airflowTimer > 0 ? "#7ce8ff" : "#517096";
@@ -597,10 +606,10 @@
       ctx.stroke();
 
       // Air-Pressure Indicator Bar above assembly
-      const barW = 28;
-      const barH = 5;
+      const barW = 34;
+      const barH = 6;
       const bx = cx - barW / 2;
-      const by = cy - 18;
+      const by = cy - 27;
       ctx.fillStyle = "rgba(6, 14, 28, 0.85)";
       ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
       const ratio = Math.max(0, Math.min(1, assembly.pressure / 100));
@@ -609,6 +618,10 @@
       ctx.strokeStyle = "rgba(190, 238, 255, 0.55)";
       ctx.lineWidth = 1;
       ctx.strokeRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.font = "bold 8px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#eaf6ff";
+      ctx.fillText(`${Math.round(assembly.pressure)}%`, bx + barW + 3, by + 6);
 
       const stateColor = {
         IDLE: "#b9d1e8",
@@ -625,7 +638,7 @@
         ctx.font = "bold 10px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = stateColor;
-        ctx.fillText("[E] Pump Bellows", cx, cy - 24);
+        ctx.fillText("[HOLD E / CLICK]", cx, cy - 36);
       }
 
       ctx.restore();
