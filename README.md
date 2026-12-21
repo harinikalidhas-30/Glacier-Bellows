@@ -2,7 +2,7 @@
 
 A 2D space-themed puzzle and survival game set in alpine icefields.
 
-## Phase 9 Scope
+## Phase 10 Scope
 - **Core Concept & Design**: Defined in [docs/CONCEPT.md](docs/CONCEPT.md).
 - **Two Playable Levels**:
   1. **Level 1 — Frostbite Ridge**: Bellows mastery, ice-block sliding, rune switches, and thermal brazier melting.
@@ -14,6 +14,7 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Multi-Objective Extraction**: Complete every required hearth and place every Glacier Block on its Rune Plate before entering the Orbital Extraction Pod.
 - **Inflatable Crevasse Bridge**: In Starfall Crevasse, pressurize and release the linked assembly to inflate the bridge across the eastern gap. Air bladders animate through compression and expansion, with state labels and airflow moving through the bridge connection.
 - **Interactive Bellows Controls**: Hold `E` near an assembly or left-click and hold its bladder to build pressure; release to discharge into linked hearths and bridges. Pressure and compression update live.
+- **Pressure Network**: Compressed air is bounded from 0–100%, then consumed over time as airflow is shared with linked hearths, bridge connections, and push lanes. Per-assembly pressure/flow meters and a campaign airflow indicator show the live supply.
 
 ## Controls
 - **Move**: `W A S D` or `Arrow Keys`
@@ -24,6 +25,7 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Pause**: `P` or `Esc`
 - **Operate a nearby bellows**: Hold `E` or left-click and hold the assembly; release to discharge pressure
 - Bellows display **IDLE**, **COMPRESSING**, **EXPANDING**, and **ACTIVATED** states above their air bladder.
+- Per-assembly meters distinguish stored pressure from discharged airflow; the HUD reports overall airflow supply.
 
 ## How to Run
 1. **Quickest (Direct Browser)**: Open `index.html` in any modern web browser (Chrome, Edge, Firefox).

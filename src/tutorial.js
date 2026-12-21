@@ -20,7 +20,7 @@
     airflow: {
       id: "airflow",
       title: "Airflow Activates Mechanisms",
-      text: "Full pressure sends air through the linked Hearth or bridge. Keep airflow active to raise Hearth temperature and inflate the crevasse span."
+      text: "Released pressure flows through the assembly to linked mechanisms. The upper meter tracks stored pressure; the lower meter shows supply being consumed."
     },
     crevasse: {
       id: "crevasse",
