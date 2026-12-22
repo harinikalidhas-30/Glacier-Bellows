@@ -478,6 +478,13 @@
       // Hearth Temperature Indicator Bar & Status Label
       const temp = typeof brazier.temp === "number" ? brazier.temp : (brazier.stoked ? 100 : 45);
       const status = brazier.status || (brazier.completed ? "COMPLETED" : brazier.stoked ? "ACTIVE" : "COOLING");
+      if (status === "LOW") {
+        ctx.strokeStyle = Math.floor(time * 6) % 2 === 0 ? "#ff5c7c" : "#ff9eb1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       const barW = 34;
       const barH = 5;
       const bx = cx - barW / 2;
@@ -490,6 +497,7 @@
       ctx.fillStyle =
         status === "COMPLETED" ? "#5cf2a7" :
         status === "ACTIVE" ? "#ffb347" :
+        status === "LOW" ? "#ff5c7c" :
         temp < 22 ? "#ff5c7c" : "#60a5fa";
       ctx.fillRect(bx, by, barW * ratio, barH);
       ctx.strokeStyle = "rgba(210, 240, 255, 0.6)";
@@ -507,7 +515,7 @@
       ctx.restore();
     }
 
-    drawBellowsAssembly(ctx, assembly, isNear, time) {
+    drawBellowsAssembly(ctx, assembly, isNear, time, linkedHearths = []) {
       const cx = assembly.gx * TILE_SIZE + TILE_SIZE / 2;
       const cy = assembly.gy * TILE_SIZE + TILE_SIZE / 2;
       const dx = assembly.dir.x;
@@ -540,6 +548,22 @@
         ctx.arc(cx, cy, 15 + (0.35 - assembly.releaseFlash) * 40, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
+      }
+
+      if (assembly.airflowTimer > 0) {
+        ctx.save();
+        ctx.setLineDash([4, 5]);
+        ctx.strokeStyle = "rgba(92, 242, 167, 0.48)";
+        ctx.lineWidth = 1.5;
+        for (const hearth of linkedHearths) {
+          const hx = hearth.gx * TILE_SIZE + TILE_SIZE / 2;
+          const hy = hearth.gy * TILE_SIZE + TILE_SIZE / 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(hx, hy);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Conduit pipe connecting to forge/mechanism
@@ -771,6 +795,35 @@
       // Inner bevel
       ctx.strokeStyle = "rgba(15, 45, 75, 0.35)";
       ctx.strokeRect(x + 7, y + 7, s - 14, s - 14);
+      ctx.restore();
+    }
+
+    drawToken(ctx, token, time) {
+      if (token.lost) return;
+      ctx.save();
+      ctx.translate(token.x, token.y);
+      const fallScale = token.falling
+        ? Math.max(0.25, 1 + token.z / 60)
+        : 1;
+      ctx.scale(fallScale, fallScale);
+
+      ctx.shadowColor = "#8cf0ff";
+      ctx.shadowBlur = 8 + Math.sin(time * 5 + token.driftPhase) * 2;
+      ctx.fillStyle = "#d9fbff";
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(9, -2);
+      ctx.lineTo(7, 8);
+      ctx.lineTo(-7, 8);
+      ctx.lineTo(-9, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#38aacf";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 

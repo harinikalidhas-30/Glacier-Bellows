@@ -129,6 +129,11 @@
       this.playNoise(0.12, 1400, 0.11);
     }
 
+    tokenLost() {
+      this.playTone(220, 0.22, "triangle", 0.1, 55);
+      this.playNoise(0.18, 650, 0.07);
+    }
+
     jump() {
       this.playTone(260, 0.13, "sine", 0.09, 480);
     }

@@ -10,6 +10,8 @@
   const objectivePill = document.getElementById("objectivePill");
   const airflowPill = document.getElementById("airflowPill");
   const stormPill = document.getElementById("stormPill");
+  const tokenWindPill = document.getElementById("tokenWindPill");
+  const tokenLostPill = document.getElementById("tokenLostPill");
   const hearthCount = document.getElementById("hearthCount");
   const hearthList = document.getElementById("hearthList");
   const hintText = document.getElementById("hintText");
@@ -61,7 +63,9 @@
       const progress = Math.min(5, Math.floor(hearth.progress));
       status.textContent = hearth.status === "COMPLETED"
         ? "COMPLETED"
-        : `${hearth.status} · ${progress}/5s`;
+        : hearth.lowWarning
+          ? `LOW · <${hearth.requiredTemp}° · ${progress}/5s`
+          : `${hearth.status} · ${progress}/5s`;
       status.className = `hearth-state ${hearth.status.toLowerCase()}`;
       const fill = row.querySelector(".hearth-meter-fill");
       fill.style.width = `${hearth.temperature}%`;
@@ -94,6 +98,19 @@
         : `Plates: ${hud.platesActive}/${hud.platesTotal} · Hearths: ${hud.hearthsComplete}/${hud.hearthsRequired}`;
       airflowPill.textContent = `AIRFLOW ${hud.airflowPercent}%`;
       airflowPill.classList.toggle("flow-active", hud.airflowActive);
+      tokenWindPill.classList.toggle("hidden", !hud.tokenWindActive && !hud.tokenWindWarning);
+      if (hud.tokenWindActive) {
+        const arrow = hud.tokenWindDirection > 0 ? "→" : "←";
+        tokenWindPill.textContent = `WIND ${arrow} ${hud.tokenWindStrength}`;
+        tokenWindPill.classList.add("active");
+      } else if (hud.tokenWindWarning) {
+        tokenWindPill.textContent = "TOKEN WIND INCOMING";
+        tokenWindPill.classList.remove("active");
+      } else {
+        tokenWindPill.classList.remove("active");
+      }
+      tokenLostPill.classList.toggle("hidden", hud.tokensLost === 0);
+      tokenLostPill.textContent = `TOKENS LOST ${hud.tokensLost}`;
       stormPill.classList.toggle("hidden", !hud.stormActive && !hud.gustWarning);
       if (hud.stormActive) {
         stormPill.textContent = "GUST ACTIVE";

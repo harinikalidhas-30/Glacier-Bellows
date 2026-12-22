@@ -6,6 +6,10 @@
   const MIN_PRESSURE = 0;
   const MAX_PRESSURE = 100;
   const AIRFLOW_PRESSURE_CONSUMPTION = 38;
+  const MIN_HEARTH_TEMP = 0;
+  const MAX_HEARTH_TEMP = 100;
+  const REQUIRED_HEARTH_TEMP = 70;
+  const HEARTH_LOW_TEMP = 25;
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
@@ -65,6 +69,10 @@
       this.stormTimer = 0;
       this.stormActive = false;
       this.gustWarning = false;
+      this.tokenWindTimer = 0;
+      this.tokenWindActive = false;
+      this.tokenWindWarning = false;
+      this.tokensLost = 0;
 
       const ts = global.TILE_SIZE;
       this.player = {
@@ -95,18 +103,30 @@
         meltRadius: b.meltRadius,
         name: b.name || `Hearth ${index + 1}`,
         required: b.required !== false,
-        temp: b.temp || (b.stoked ? 100 : 0),
+        temp: clamp(
+          b.temp || (b.stoked ? MAX_HEARTH_TEMP : MIN_HEARTH_TEMP),
+          MIN_HEARTH_TEMP,
+          MAX_HEARTH_TEMP
+        ),
+        minTemp: MIN_HEARTH_TEMP,
+        maxTemp: MAX_HEARTH_TEMP,
+        requiredTemp: b.requiredTemp || REQUIRED_HEARTH_TEMP,
+        lowTemp: b.lowTemp || HEARTH_LOW_TEMP,
         stoked: Boolean(b.stoked),
         completed: false,
         maintenanceProgress: 0,
         wasActivated: Boolean(b.stoked),
-        status: b.stoked ? "ACTIVE" : "COOLING"
+        status: b.stoked ? "ACTIVE" : "COOLING",
+        lowWarning: false
       }));
       this.bellowsAssemblies = (def.bellowsAssemblies || []).map((a) => ({
         gx: a.gx,
         gy: a.gy,
         dir: a.dir || { x: 1, y: 0 },
         linkedBrazier: a.linkedBrazier,
+        linkedHearths: Array.isArray(a.linkedHearths)
+          ? a.linkedHearths.slice()
+          : (typeof a.linkedBrazier === "number" ? [a.linkedBrazier] : []),
         linkedBridge: a.linkedBridge,
         pressure: MIN_PRESSURE,
         flowPressure: MIN_PRESSURE,
@@ -136,6 +156,23 @@
         vx: 0,
         vy: 0,
         size: 34
+      }));
+      this.tokens = (def.tokens || []).map((token, index) => ({
+        id: token.id || `Token ${index + 1}`,
+        x: token.gx * ts + ts / 2,
+        y: token.gy * ts + ts / 2,
+        vx: 0,
+        vy: 0,
+        size: 10,
+        z: 0,
+        vz: 0,
+        falling: false,
+        lost: false,
+        driftPhase: Math.random() * Math.PI * 2
+      }));
+      this.unguardedLedgers = (def.unguardedLedgers || []).map((ledge) => ({
+        gx: ledge.gx,
+        gy: ledge.gy
       }));
       this.shards = def.shards.map((s) => ({
         x: s.gx * ts + ts / 2,
@@ -266,6 +303,16 @@
       return best;
     }
 
+    getLinkedHearthIndexes(assembly) {
+      if (!assembly) return [];
+      if (Array.isArray(assembly.linkedHearths) && assembly.linkedHearths.length) {
+        return assembly.linkedHearths;
+      }
+      return typeof assembly.linkedBrazier === "number"
+        ? [assembly.linkedBrazier]
+        : [];
+    }
+
     beginBellowsPump(source = "keyboard", assembly = this.findNearestBellows(68)) {
       if (this.state !== "PLAYING" || this.player.falling || !assembly || this.bellowsPumpInput) {
         return false;
@@ -335,8 +382,14 @@
         global.GlacierTutorial.trigger("airflow", 9);
       }
 
-      if (typeof assembly.linkedBrazier === "number" && this.braziers[assembly.linkedBrazier]) {
-        this.heatBrazier(this.braziers[assembly.linkedBrazier], releasedPressure * 0.18);
+      const linkedIndexes = this.getLinkedHearthIndexes(assembly);
+      if (linkedIndexes.length) {
+        const heatShare = (releasedPressure * 0.18) / linkedIndexes.length;
+        for (const hearthIndex of linkedIndexes) {
+          if (this.braziers[hearthIndex]) {
+            this.heatBrazier(this.braziers[hearthIndex], heatShare);
+          }
+        }
       }
 
       const bridge = this.bridges[assembly.linkedBridge];
@@ -404,6 +457,19 @@
         }
       }
 
+      for (const token of this.tokens) {
+        if (token.lost || token.falling) continue;
+        const d = dist(this.player.x, this.player.y, token.x, token.y);
+        if (d <= range) {
+          const angTo = Math.atan2(token.y - this.player.y, token.x - this.player.x);
+          if (Math.abs(angleDiff(angTo, aim)) <= coneHalf) {
+            const factor = 1 - d / (range * 1.2);
+            token.vx += Math.cos(aim) * 150 * factor;
+            token.vy += Math.sin(aim) * 150 * factor;
+          }
+        }
+      }
+
       // Knock back Cryo-Wisps
       for (const w of this.wisps) {
         const d = dist(this.player.x, this.player.y, w.x, w.y);
@@ -434,7 +500,11 @@
 
     heatBrazier(brazier, amount) {
       const wasStoked = brazier.stoked;
-      brazier.temp = clamp(brazier.temp + amount, 0, 100);
+      brazier.temp = clamp(
+        brazier.temp + amount,
+        brazier.minTemp || MIN_HEARTH_TEMP,
+        brazier.maxTemp || MAX_HEARTH_TEMP
+      );
       brazier.wasActivated = true;
       brazier.stoked = brazier.temp >= 25;
 
@@ -565,6 +635,41 @@
       } else {
         this.stormActive = false;
         this.gustWarning = false;
+      }
+
+      const tokenWind = this.levelDef.tokenWind || null;
+      if (tokenWind) {
+        const cycle = tokenWind.cycle || 12;
+        const duration = tokenWind.duration || 3;
+        const start = cycle - duration;
+        this.tokenWindTimer = (this.tokenWindTimer + dt) % cycle;
+        this.tokenWindActive = this.tokenWindTimer >= start;
+        this.tokenWindWarning = !this.tokenWindActive &&
+          this.tokenWindTimer >= start - 2;
+        this.tokenWindDirection = tokenWind.direction || 1;
+        this.tokenWindStrength = tokenWind.strength || 70;
+
+        if (this.tokenWindActive) {
+          const direction = this.tokenWindDirection;
+          const startX = direction > 0 ? 0 : this.canvas.width;
+          if (Math.random() < 0.28) {
+            this.particles.push({
+              x: startX,
+              y: Math.random() * this.canvas.height,
+              vx: direction * (260 + Math.random() * 180),
+              vy: (Math.random() - 0.5) * 35,
+              life: 1.15,
+              maxLife: 1.15,
+              color: "#dffbff",
+              size: 2 + Math.random() * 2
+            });
+          }
+        }
+      } else {
+        this.tokenWindActive = false;
+        this.tokenWindWarning = false;
+        this.tokenWindDirection = 0;
+        this.tokenWindStrength = 0;
       }
 
       // Movement input
@@ -715,6 +820,87 @@
           b.y = ny;
         } else {
           b.vy = 0;
+        }
+      }
+
+      // Update lightweight gameplay tokens
+      for (const token of this.tokens) {
+        if (token.lost) continue;
+
+        if (this.tokenWindActive && !token.falling) {
+          const gx = Math.floor(token.x / global.TILE_SIZE);
+          const gy = Math.floor(token.y / global.TILE_SIZE);
+          const exposed = this.unguardedLedgers.some(
+            (ledge) => ledge.gx === gx && ledge.gy === gy
+          ) || gx <= 1 || gx >= COLS - 2 || gy <= 1 || gy >= ROWS - 2;
+          if (exposed) {
+            token.vx += this.tokenWindDirection * this.tokenWindStrength * dt;
+          }
+        }
+
+        token.vx *= Math.pow(0.08, dt);
+        token.vy *= Math.pow(0.08, dt);
+
+        if (token.falling) {
+          token.vz -= 540 * dt;
+          token.z += token.vz * dt;
+          token.x += token.vx * dt;
+          token.y += token.vy * dt;
+          if (token.z <= -48) {
+            token.lost = true;
+            this.tokensLost += 1;
+            global.GlacierAudio.tokenLost();
+            this.spawnParticles(
+              token.x,
+              token.y,
+              0,
+              Math.PI * 2,
+              90,
+              14,
+              "#ff7b93",
+              0.5
+            );
+          }
+          continue;
+        }
+
+        const nx = token.x + token.vx * dt;
+        const ny = token.y + token.vy * dt;
+        const nextGx = Math.floor(nx / global.TILE_SIZE);
+        const nextGy = Math.floor(ny / global.TILE_SIZE);
+        const bridgeAtNext = this.bridges.some((bridge) =>
+          bridge.active &&
+          bridge.cells.some((cell) => cell.gx === nextGx && cell.gy === nextGy)
+        );
+        const nextTile = nextGx < 0 || nextGx >= COLS || nextGy < 0 || nextGy >= ROWS
+          ? "CREVASSE"
+          : bridgeAtNext
+            ? "FLOOR"
+            : this.grid[nextGy][nextGx];
+        const unguarded = this.unguardedLedgers.some(
+          (ledge) => ledge.gx === nextGx && ledge.gy === nextGy
+        ) && !this.bridges.some((bridge) =>
+          bridge.active &&
+          bridge.cells.some((cell) => cell.gx === nextGx && cell.gy === nextGy)
+        );
+
+        if (nextTile === "CREVASSE" || unguarded) {
+          token.falling = true;
+          token.vz = -35;
+          token.z = 0;
+          continue;
+        }
+
+        if (!this.isSolidTile(nextTile) && !this.circleHitsSolid(nx, token.y, token.size, false)) {
+          token.x = nx;
+        } else {
+          token.vx = 0;
+        }
+        if (!this.isSolidTile(this.tileAtPixel(token.x, ny)) &&
+          !this.circleHitsSolid(token.x, ny, token.size, false)) {
+          token.y = ny;
+        } else {
+          token.vy = 0;
         }
       }
 
@@ -908,25 +1094,32 @@
     updateHearths(dt) {
       for (let index = 0; index < this.braziers.length; index += 1) {
         const brazier = this.braziers[index];
-        const airflowStrength = clamp(
-          this.bellowsAssemblies
-            .filter((assembly) => assembly.linkedBrazier === index)
-            .reduce((pressure, assembly) => pressure + assembly.flowPressure, 0) / MAX_PRESSURE,
-          0,
-          1
-        );
+        let linkedFlow = 0;
+        for (const assembly of this.bellowsAssemblies) {
+          if (!this.getLinkedHearthIndexes(assembly).includes(index)) continue;
+          const linkCount = this.getLinkedHearthIndexes(assembly).length;
+          linkedFlow += assembly.flowPressure / Math.max(1, linkCount);
+        }
+        const airflowStrength = clamp(linkedFlow / MAX_PRESSURE, 0, 1);
         const airflowActive = airflowStrength > 0;
 
         if (airflowActive) {
-          this.heatBrazier(brazier, 42 * airflowStrength * dt);
+          this.heatBrazier(
+            brazier,
+            clamp(42 * airflowStrength * dt, 0, (brazier.maxTemp - brazier.temp))
+          );
         } else {
           const coolingRate = 3.5 * (this.stormActive ? 1.4 : 1);
-          brazier.temp = Math.max(0, brazier.temp - coolingRate * dt);
-          brazier.stoked = brazier.temp >= 25;
+          brazier.temp = clamp(
+            brazier.temp - coolingRate * dt,
+            brazier.minTemp,
+            brazier.maxTemp
+          );
+          brazier.stoked = brazier.temp >= brazier.lowTemp;
         }
 
         if (!brazier.completed) {
-          if (airflowStrength >= 0.2 && brazier.temp >= 70) {
+          if (airflowStrength >= 0.2 && brazier.temp >= brazier.requiredTemp) {
             brazier.maintenanceProgress += dt;
             if (brazier.maintenanceProgress >= 5) {
               brazier.completed = true;
@@ -936,7 +1129,16 @@
           }
         }
 
-        brazier.status = brazier.completed ? "COMPLETED" : airflowActive ? "ACTIVE" : "COOLING";
+        brazier.lowWarning = brazier.required &&
+          !brazier.completed &&
+          brazier.temp < brazier.requiredTemp;
+        brazier.status = brazier.completed
+          ? "COMPLETED"
+          : brazier.lowWarning
+            ? "LOW"
+            : airflowActive
+              ? "ACTIVE"
+              : "COOLING";
 
         if (brazier.required && brazier.wasActivated && !brazier.completed && brazier.temp <= 0) {
           this.triggerLose(
@@ -1025,7 +1227,9 @@
             status: br.status,
             completed: br.completed,
             required: br.required,
-            progress: br.maintenanceProgress
+            progress: br.maintenanceProgress,
+            requiredTemp: br.requiredTemp,
+            lowWarning: br.lowWarning
           })),
           hearthsComplete: requiredHearths.filter((br) => br.completed).length,
           hearthsRequired: requiredHearths.length,
@@ -1033,6 +1237,11 @@
           airflowPercent: totalPressureCapacity
             ? Math.round((totalFlowPressure / totalPressureCapacity) * 100)
             : 0,
+          tokenWindActive: this.tokenWindActive,
+          tokenWindWarning: this.tokenWindWarning,
+          tokenWindDirection: this.tokenWindDirection || 0,
+          tokenWindStrength: this.tokenWindStrength || 0,
+          tokensLost: this.tokensLost,
           exitUnlocked: this.exitUnlocked,
           stormActive: this.stormActive,
           gustWarning: this.gustWarning,
@@ -1074,13 +1283,18 @@
       for (const br of this.braziers) art.drawBrazier(ctx, br, this.time);
       const nearestBellows = this.findNearestBellows(68);
       for (const a of this.bellowsAssemblies) {
-        art.drawBellowsAssembly(ctx, a, a === nearestBellows, this.time);
+        const linkedIndexes = this.getLinkedHearthIndexes(a);
+        const linkedHearths = linkedIndexes
+          .map((index) => this.braziers[index])
+          .filter(Boolean);
+        art.drawBellowsAssembly(ctx, a, a === nearestBellows, this.time, linkedHearths);
       }
       art.drawExitPod(ctx, this.exit, this.exitUnlocked, this.time);
 
       // Draw shards, blocks, wisps, player
       for (const s of this.shards) art.drawShard(ctx, s, this.time);
       for (const b of this.blocks) art.drawBlock(ctx, b);
+      for (const token of this.tokens) art.drawToken(ctx, token, this.time);
       for (const w of this.wisps) art.drawWisp(ctx, w, this.time);
       art.drawPlayer(ctx, this.player, this.time);
 

@@ -86,3 +86,16 @@ The **Cryo-Thermal Bellows** is the player's primary tool for movement, puzzle-s
 - Each bellows assembly stores pressure in the bounded 0–100% range while compressed. Releasing consumes the stored charge into a separate airflow reservoir, which drains as mechanisms use it.
 - Airflow powers linked hearth heating, bridge connection visuals, and the assembly's block-pushing lane; connected output and heating strength scale with remaining supply.
 - The assembly shows separate live stored-pressure and airflow meters. A HUD airflow indicator reports the average available supply across assemblies.
+
+## 12-13. Linked Hearth Temperature Management
+- Every assembly can distribute airflow between the hearths listed in its linked-hearth network. Shared airflow is split across its connected hearths, so all linked temperatures remain visible and update together.
+- Hearth temperature is bounded between 0° and 100° with a 70° maintenance threshold. Without supply, temperature cools continuously; with airflow, it rises at the supplied strength.
+- Each hearth separately reports SAFE, ACTIVE, COOLING, COMPLETED, or LOW status. LOW and warning feedback identifies any hearth below the maintenance threshold.
+
+## 14. Lightweight Gameplay Tokens
+- Each sector includes lightweight tokens with their own position and velocity. Exhale gusts can push tokens, while solid tiles and blocks stop or deflect them.
+- Explicit unguarded ledge cells cause tokens to enter a falling state. Falling tokens shrink toward the chasm, emit loss particles, and update the token-lost counter.
+
+## 15. Periodic Wind Gusts
+- Every sector can define periodic token wind with direction, strength, duration, and cycle values. Wind warnings precede active gusts, and a HUD pill reports direction and strength.
+- Active gusts gradually push exposed tokens toward nearby ledges. Guarded ledges and active inflatable bridge cells remain safe, while unguarded ledges and crevasse tiles can cause tokens to fall.

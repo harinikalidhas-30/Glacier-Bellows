@@ -15,6 +15,8 @@ A 2D space-themed puzzle and survival game set in alpine icefields.
 - **Inflatable Crevasse Bridge**: In Starfall Crevasse, pressurize and release the linked assembly to inflate the bridge across the eastern gap. Air bladders animate through compression and expansion, with state labels and airflow moving through the bridge connection.
 - **Interactive Bellows Controls**: Hold `E` near an assembly or left-click and hold its bladder to build pressure; release to discharge into linked hearths and bridges. Pressure and compression update live.
 - **Pressure Network**: Compressed air is bounded from 0–100%, then consumed over time as airflow is shared with linked hearths, bridge connections, and push lanes. Per-assembly pressure/flow meters and a campaign airflow indicator show the live supply.
+- **Linked Hearth Temperatures**: Hearths share distributed airflow and maintain separate 0–100° temperature gauges, required-temperature thresholds, LOW warnings, and completion states.
+- **Lightweight Tokens**: Drift tokens move through exhale and periodic wind. Guarded cells keep them stable; unguarded ledges and crevasse edges make them fall and report token loss.
 
 ## Controls
 - **Move**: `W A S D` or `Arrow Keys`
